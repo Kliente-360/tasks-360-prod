@@ -137,6 +137,20 @@ Deno.serve(async (req) => {
   const externalId = String(body.external_id ?? '').trim();
   if (!externalId) return err(422, 'missing_external_id', 'external_id is required');
 
+  // Pausa do ingestor de notas do Gemini (Apps Script na conta de cada pessoa).
+  // Ele manda external_id "cowork-..." e só a x-api-key; o MCP manda também
+  // x-tasks360-user, e o Salesforce usa ids próprios, então os dois seguem.
+  // Responde 200 "ignored" para o script não acusar erro nem tentar de novo.
+  // Ligar:    supabase secrets set GEMINI_INGEST_PAUSADO=1
+  // Desligar: supabase secrets unset GEMINI_INGEST_PAUSADO
+  if (
+    Deno.env.get('GEMINI_INGEST_PAUSADO') === '1' &&
+    externalId.startsWith('cowork-') &&
+    !req.headers.get('x-tasks360-user')
+  ) {
+    return json(200, { id: null, action: 'ignored', reason: 'ingestor do Gemini pausado' });
+  }
+
   const titulo = String(body.titulo ?? '').trim();
   if (!titulo) return err(422, 'missing_titulo', 'titulo is required');
 

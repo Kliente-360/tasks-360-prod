@@ -367,6 +367,9 @@ Tags · Tipo de trabalho · Dependências UI · Templates de projeto · WhatsApp
 **MCP · validar as tools novas**
 → testar numa task de teste sem webhook: `update_task` (campos novos e regras de etapa), `add_task_comment`, `log_horas`, `get_task` e `get_atividade` (`get_horas` já validado em 13/11). Token legado `MCP_AUTH_TOKEN` desligado em 13/11
 
+**Ingestor de notas do Gemini (Apps Script) · PAUSADO desde 01/12/2026**
+→ a PMO achou as tarefas fracas; sofisticar a extração antes de voltar. A pausa é central: `ingest-task` ignora (200 "ignored") chamadas com external_id `cowork-…` sem `x-tasks360-user`. Os scripts seguem rodando nas contas e marcando os e-mails como processados. Reativar: `supabase secrets unset GEMINI_INGEST_PAUSADO`
+
 **Pendências operacionais**
 → confirmar com quem cuida das orgs Salesforce do VB, da CTF e da Bodytech se alguma automação rodou com os 206 `task.updated` de 21/10
 → apagar os branches antigos `claude/project-setup-roadmap-UVT4T` e `claude/project-status-review-hHoby`
