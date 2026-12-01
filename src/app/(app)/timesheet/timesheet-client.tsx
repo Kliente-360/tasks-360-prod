@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { useData, useTasksById, useClientesById, useProjetosById, usePessoasById } from '@/lib/data-store';
+import { useData, useHorasFrescas, useTasksById, useClientesById, useProjetosById, usePessoasById } from '@/lib/data-store';
 import { fmtDuration, useTimer } from '@/lib/use-timer';
 import { useTaskModal } from '@/components/task-modal';
 import { ManualEntryPopover } from '@/components/timer-button';
@@ -36,6 +36,8 @@ export function TimesheetClient() {
   const projetosById = useProjetosById();
   const pessoasById = usePessoasById();
   const { openEdit } = useTaskModal();
+  // Lançamentos de outras pessoas aparecem sem recarregar a página
+  useHorasFrescas();
   // Inclui as tarefas privadas anônimas (só prioridade), para o KPI de P0/P1
   const tasksAnaliseById = useMemo(() => new Map<string, Task>(tasksAnalise.map((t) => [t.id, t])), [tasksAnalise]);
 

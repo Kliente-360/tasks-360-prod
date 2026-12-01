@@ -17,7 +17,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { useData, useTasksById, useClientesById, usePessoasById } from '@/lib/data-store';
+import { useData, useHorasFrescas, useTasksById, useClientesById, usePessoasById } from '@/lib/data-store';
 import type { Cliente, Pessoa, Task, TimeEntry } from '@/lib/types';
 
 const SEMANAS = 12;
@@ -53,6 +53,7 @@ export function HorasSemanaCard({ filtros = {}, filtrada = false }: { filtros?: 
   const tasksById = useTasksById();
   const clientesById = useClientesById();
   const pessoasById = usePessoasById();
+  useHorasFrescas();
   return (
     <HorasSemanaView
       entries={timeEntriesAnalise}

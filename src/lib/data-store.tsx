@@ -127,6 +127,8 @@ interface DataState {
 interface DataActions {
   /** Refetch completo (botão "recarregar" / fallback). */
   refreshAll: () => Promise<void>;
+  /** Recarrega só as horas (Timesheet e card de horas · consulta pequena) */
+  refreshHoras: () => Promise<void>;
   /** Liga/desliga o carregamento das concluídas sem limite de data. */
   setTodasConcluidas: (v: boolean) => Promise<void>;
   setSoPrivadas: (v: boolean) => void;
@@ -390,6 +392,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setRefreshing(false);
     }
   }, [refreshClientes, refreshProjetos, refreshPessoas, refreshTasks, refreshTimeEntries, refreshAnonimo]);
+
+  // Horas sem tempo real: quem abre o Timesheet ou o card de horas pede as
+  // horas de novo (inclui as anônimas do privado). Lançamentos de outras
+  // pessoas aparecem sem recarregar a página.
+  const refreshHoras = useCallback(async () => {
+    await Promise.all([refreshTimeEntries(), refreshAnonimo()]);
+  }, [refreshTimeEntries, refreshAnonimo]);
 
   // Boot inicial.
   useEffect(() => {
@@ -714,6 +723,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ePrivada,
       soPrivadas,
       refreshAll,
+      refreshHoras,
       setTodasConcluidas,
       setSoPrivadas,
       patchTask,
@@ -737,7 +747,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       loading, refreshing, error, realtimeStatus,
       currentPessoa, viewerRole, isCEO, todasConcluidas, carregandoConcluidas,
       tasksAnalise, timeEntriesAnalise, ePrivada, soPrivadas,
-      refreshAll, setTodasConcluidas,
+      refreshAll, refreshHoras, setTodasConcluidas,
       patchTask, patchTasks, replaceTask, upsertTask, removeTask, removeTasks,
       upsertCliente, removeCliente, upsertProjeto, removeProjeto, upsertPessoa, removePessoa,
       upsertTimeEntry, removeTimeEntry,
@@ -795,4 +805,30 @@ export function useProjetosByCliente(): Map<string, Projeto[]> {
     }
     return m;
   }, [projetos]);
+}
+
+/**
+ * Mantém as horas frescas enquanto a tela está aberta: recarrega ao montar e
+ * quando a aba volta ao foco, no máximo uma vez por minuto (o tempo real foi
+ * desligado em jul/2026 para economizar tráfego).
+ */
+export function useHorasFrescas() {
+  const { refreshHoras } = useData();
+  useEffect(() => {
+    let ultima = 0;
+    const atualizar = () => {
+      if (document.visibilityState !== 'visible') return;
+      const agora = Date.now();
+      if (agora - ultima < 60_000) return;
+      ultima = agora;
+      void refreshHoras();
+    };
+    atualizar();
+    document.addEventListener('visibilitychange', atualizar);
+    window.addEventListener('focus', atualizar);
+    return () => {
+      document.removeEventListener('visibilitychange', atualizar);
+      window.removeEventListener('focus', atualizar);
+    };
+  }, [refreshHoras]);
 }
