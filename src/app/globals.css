@@ -4037,3 +4037,7 @@ button.m2-vis-tag { cursor: pointer; }
 .notif-resumo-dispensar { flex: none; padding: 0 14px; border: 0; border-left: 1px solid var(--line); background: transparent;
   font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer; }
 .notif-resumo-dispensar:hover { color: var(--ink); background: var(--surface-3); }
+/* O texto cortado (truncate) vira área rolável invisível; com a regra geral
+   de overscroll dos modais, a roda parava sobre ele. Só a lista segura a rolagem */
+.fixed.inset-0 .notif-resumo * { overscroll-behavior: auto; }
+.fixed.inset-0 .notif-resumo .notif-resumo-lista { overscroll-behavior: contain; }

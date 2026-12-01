@@ -324,7 +324,8 @@ export function NotifBell() {
   const openNotif = useCallback(
     async (n: Notif) => {
       track('notif_open', { task_id: n.source_task_id, props: { tipo: n.kind } });
-      await markRead(n.id);
+      // Marca como lida em segundo plano: a tarefa abre na hora, sem esperar o banco
+      void markRead(n.id);
       // Solicitação recusada fica arquivada e não abre: o motivo completo
       // já aparece na própria notificação
       if (n.kind === 'portal_recusada') return;
@@ -582,7 +583,7 @@ export function ResumoNotificacoes({
       className="fixed inset-0 z-[55] flex items-start justify-center modal-bg p-4 pt-[12dvh]"
       onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}
     >
-      <div className="notif-resumo bg-elev border border-line rounded-xl shadow-xl w-[460px] max-w-full max-h-[70dvh] flex flex-col overflow-hidden" role="dialog" aria-label="Notificações não lidas">
+      <div className="notif-resumo bg-elev border border-line rounded-xl shadow-xl w-[680px] max-w-full max-h-[75dvh] flex flex-col overflow-hidden" role="dialog" aria-label="Notificações não lidas">
         <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-3">
           <div>
             <div className="font-semibold text-sm text-ink">Notificações não lidas</div>
@@ -594,7 +595,7 @@ export function ResumoNotificacoes({
             <Icon name="x" size={16} />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto">
+        <div className="notif-resumo-lista flex-1 overflow-y-auto">
           {itens.slice(0, 8).map((n) => (
             <div key={n.id} className="notif-resumo-linha">
               <div className="min-w-0 flex-1">
