@@ -19,6 +19,7 @@ import { track } from '@/lib/telemetry';
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useData } from '@/lib/data-store';
 import { useTaskModal } from '@/components/task-modal';
 import { useToast } from '@/components/toast';
@@ -34,7 +35,7 @@ type NotifKind =
   | 'cliente_comentou'
   | 'cliente_respondeu'
   | 'status_change';
-type Notif = {
+export type Notif = {
   id: string;
   recipient_pessoa_id: string;
   kind: NotifKind | string;
@@ -171,6 +172,11 @@ export function NotifBell() {
   const [filter, setFilter] = useState<KindFilter>('all');
   // Seção de lidas inicia colapsada toda vez que abre o painel.
   const [readOpen, setReadOpen] = useState(false);
+  // Resumo das não lidas ao abrir o app (só o time): no máximo uma vez por
+  // hora cheia do relógio (14h00–14h59…) · notificação nova vai só para o sino
+  const [carregadas, setCarregadas] = useState(false);
+  const [resumoAberto, setResumoAberto] = useState(false);
+  const resumoChecado = useRef(false);
   useEffect(() => {
     if (open) setReadOpen(false);
   }, [open]);
@@ -202,6 +208,7 @@ export function NotifBell() {
         return;
       }
       setItems((data as Notif[]) ?? []);
+      setCarregadas(true);
     })();
 
     // Realtime segue desligado (egress, jul/2026). No lugar, consulta leve
@@ -333,6 +340,40 @@ export function NotifBell() {
     [markRead, openEdit, viewerRole],
   );
 
+  // ── Resumo das não lidas ────────────────────────────────────────────
+  useEffect(() => {
+    if (!carregadas || resumoChecado.current || viewerRole === 'cliente') return;
+    resumoChecado.current = true;
+    if (!items.some((n) => !n.read_at)) return;
+    const CHAVE = 'k360-notif-resumo-hora';
+    const d = new Date();
+    const horaAtual = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}-${d.getHours()}`;
+    let ultima = '';
+    try { ultima = localStorage.getItem(CHAVE) ?? ''; } catch { /* sem storage */ }
+    if (ultima === horaAtual) return;
+    try { localStorage.setItem(CHAVE, horaAtual); } catch { /* sem storage */ }
+    setResumoAberto(true);
+    track('notif_resumo', { props: { acao: 'abriu', nao_lidas: items.filter((n) => !n.read_at).length } });
+  }, [carregadas, items, viewerRole]);
+  const naoLidasResumo = useMemo(
+    () => items.filter((n) => !n.read_at).sort((a, b) => (b.criado_em || '').localeCompare(a.criado_em || '')),
+    [items],
+  );
+  const fecharResumo = useCallback((acao: string) => {
+    setResumoAberto(false);
+    track('notif_resumo', { props: { acao } });
+  }, []);
+  // Dispensou a última: fecha sozinho
+  useEffect(() => {
+    if (resumoAberto && naoLidasResumo.length === 0) setResumoAberto(false);
+  }, [resumoAberto, naoLidasResumo.length]);
+  useEffect(() => {
+    if (!resumoAberto) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') fecharResumo('ver_depois'); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [resumoAberto, fecharResumo]);
+
   // Click fora fecha · mesmo padrão do ProfileMenu (overlay z-30 não
   // bastava porque header está em z-40+, clicks passavam por cima).
   // Declarado ANTES do early return pra respeitar rules-of-hooks.
@@ -439,6 +480,24 @@ export function NotifBell() {
             </div>
         </div>
       )}
+
+      {resumoAberto && (
+        <ResumoNotificacoes
+          itens={naoLidasResumo}
+          onFechar={() => fecharResumo('ver_depois')}
+          onAbrir={(n) => {
+            track('notif_resumo', { task_id: n.source_task_id, props: { acao: 'abriu_tarefa', tipo: n.kind } });
+            setResumoAberto(false);
+            void openNotif(n);
+          }}
+          onDispensar={(n) => {
+            track('notif_resumo', { props: { acao: 'dispensou', tipo: n.kind } });
+            void markRead(n.id);
+          }}
+          onDispensarTodas={() => { void markAllRead(); fecharResumo('dispensou_todas'); }}
+          onVerTodas={() => { fecharResumo('ver_todas'); setOpen(true); }}
+        />
+      )}
     </div>
   );
 }
@@ -503,5 +562,66 @@ function NotifRow({ n, onClick }: { n: Notif; onClick: () => void }) {
         </div>
       </div>
     </button>
+  );
+}
+
+/** Resumo das notificações não lidas (aparece ao abrir o app, no máximo 1x por hora cheia) */
+export function ResumoNotificacoes({
+  itens, onFechar, onAbrir, onDispensar, onDispensarTodas, onVerTodas,
+}: {
+  itens: Notif[];
+  onFechar: () => void;
+  onAbrir: (n: Notif) => void;
+  onDispensar: (n: Notif) => void;
+  onDispensarTodas: () => void;
+  onVerTodas: () => void;
+}) {
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[55] flex items-start justify-center modal-bg p-4 pt-[12dvh]"
+      onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}
+    >
+      <div className="notif-resumo bg-elev border border-line rounded-xl shadow-xl w-[460px] max-w-full max-h-[70dvh] flex flex-col overflow-hidden" role="dialog" aria-label="Notificações não lidas">
+        <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-3">
+          <div>
+            <div className="font-semibold text-sm text-ink">Notificações não lidas</div>
+            <div className="text-[11px] text-muted mt-0.5">
+              {itens.length} {itens.length === 1 ? 'não lida' : 'não lidas'} · clique para abrir a tarefa
+            </div>
+          </div>
+          <button type="button" className="btn btn-ghost btn-icon" onClick={onFechar} aria-label="Fechar">
+            <Icon name="x" size={16} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          {itens.slice(0, 8).map((n) => (
+            <div key={n.id} className="notif-resumo-linha">
+              <div className="min-w-0 flex-1">
+                <NotifRow n={n} onClick={() => onAbrir(n)} />
+              </div>
+              <button
+                type="button"
+                className="notif-resumo-dispensar"
+                onClick={() => onDispensar(n)}
+                title="Dispensar: marca como lida e não volta a aparecer aqui"
+              >
+                Dispensar
+              </button>
+            </div>
+          ))}
+          {itens.length > 8 && (
+            <button type="button" className="w-full px-4 py-2.5 text-xs text-muted hover:text-ink text-left" onClick={onVerTodas}>
+              Ver todas no sino · mais {itens.length - 8}
+            </button>
+          )}
+        </div>
+        <div className="px-4 py-3 border-t border-line flex items-center justify-end gap-2">
+          <button type="button" className="btn" onClick={onFechar}>Ver depois</button>
+          <button type="button" className="btn btn-primary" onClick={onDispensarTodas}>Dispensar todas</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
