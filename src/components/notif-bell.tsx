@@ -195,19 +195,24 @@ export function NotifBell() {
     }
     let cancelled = false;
     (async () => {
-      const { data, error } = await sb
-        .from('notifications')
-        .select('id, recipient_pessoa_id, kind, payload, source_task_id, source_comment_id, criado_em, read_at')
-        .eq('recipient_pessoa_id', pessoaId)
-        .order('criado_em', { ascending: false })
-        .limit(50);
+      const COLS = 'id, recipient_pessoa_id, kind, payload, source_task_id, source_comment_id, criado_em, read_at';
+      // As 50 mais recentes (lidas ou não) + todas as não lidas, mesmo as
+      // mais antigas: quem acumulou muitas consegue limpar até a última
+      const [recentes, naoLidas] = await Promise.all([
+        sb.from('notifications').select(COLS).eq('recipient_pessoa_id', pessoaId)
+          .order('criado_em', { ascending: false }).limit(50),
+        sb.from('notifications').select(COLS).eq('recipient_pessoa_id', pessoaId).is('read_at', null)
+          .order('criado_em', { ascending: false }).limit(1000),
+      ]);
       if (cancelled) return;
-      if (error) {
+      if (recentes.error) {
         // eslint-disable-next-line no-console
-        console.warn('[notif] load failed', error);
+        console.warn('[notif] load failed', recentes.error);
         return;
       }
-      setItems((data as Notif[]) ?? []);
+      const porId = new Map<string, Notif>();
+      for (const n of [...((recentes.data as Notif[]) ?? []), ...((naoLidas.data as Notif[]) ?? [])]) porId.set(n.id, n);
+      setItems([...porId.values()].sort((a, b) => (b.criado_em || '').localeCompare(a.criado_em || '')));
       setCarregadas(true);
     })();
 
