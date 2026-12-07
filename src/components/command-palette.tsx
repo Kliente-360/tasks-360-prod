@@ -162,7 +162,7 @@ function Palette({ onClose }: { onClose: () => void }) {
 
     // ===== Ações + Navegação =====
     const actions: Item[] = [
-      { id: 'act-new', kind: 'ação', label: 'Nova tarefa', hint: 'abrir formulário · n', action: openNew },
+      { id: 'act-new', kind: 'ação', label: 'Nova tarefa', hint: 'abrir formulário · n', action: () => openNew() },
       { id: 'act-quick', kind: 'ação', label: 'Captura rápida', hint: 'criar tarefa em 2s', action: openQuick },
       { id: 'act-csv', kind: 'export', label: 'Exportar CSV', hint: 'tarefas pra Excel', action: exportCsv },
       {

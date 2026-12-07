@@ -535,9 +535,38 @@ export function BacklogClient() {
       toast.error('Erro: ' + error.message);
       return;
     }
+    // Histórico por tarefa: só os campos que de fato mudaram
+    const CAMPOS_HIST: { js: keyof Task; field: string; db: string }[] = [
+      { js: 'pessoaId', field: 'pessoa', db: 'pessoa_id' },
+      { js: 'clienteId', field: 'cliente', db: 'cliente_id' },
+      { js: 'projetoId', field: 'projeto', db: 'projeto_id' },
+      { js: 'prioridade', field: 'prioridade', db: 'prioridade' },
+      { js: 'prazo', field: 'prazo', db: 'prazo' },
+      { js: 'esforco', field: 'esforco', db: 'esforco' },
+      { js: 'tempoRealHoras', field: 'tempo_real_horas', db: 'tempo_real_horas' },
+    ];
+    const txt = (v: unknown) => (v == null || v === '' ? null : String(v));
+    const agoraIso = new Date().toISOString();
+    const historico: Record<string, unknown>[] = [];
+    const porId = new Map(tasks.map((t) => [t.id, t]));
+    for (const id of ids) {
+      const antes = porId.get(id);
+      if (!antes) continue;
+      for (const c of CAMPOS_HIST) {
+        if (!(c.db in updates)) continue;
+        const de = txt(antes[c.js]);
+        const para = txt(updates[c.db]);
+        if (de === para) continue;
+        historico.push({
+          task_id: id, field: c.field, from_value: de, to_value: para,
+          actor_pessoa_id: currentPessoa?.id ?? null, actor_source: 'app', occurred_at: agoraIso,
+        });
+      }
+    }
+    if (historico.length) void sb.from('task_field_history').insert(historico);
     patchTasks(ids, localPatch);
     clearSelection();
-  }, [bulkPending, selectedIds, sb, patchTasks, toast, clearSelection]);
+  }, [bulkPending, selectedIds, sb, patchTasks, toast, clearSelection, tasks, currentPessoa]);
 
   const bulkArquivar = useCallback(async () => {
     const ids = [...selectedIds];
@@ -883,7 +912,7 @@ export function BacklogClient() {
                   <div className="text-sm text-muted mb-4">
                     {tasks.length > 0 ? 'Tente ajustar os filtros…' : 'Comece criando a primeira tarefa.'}
                   </div>
-                  <button className="btn btn-primary" onClick={openNew}>
+                  <button className="btn btn-primary" onClick={() => openNew()}>
                     + Nova tarefa
                   </button>
                 </td>

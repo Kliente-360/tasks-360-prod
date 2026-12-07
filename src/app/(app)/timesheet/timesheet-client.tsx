@@ -430,7 +430,11 @@ export function TimesheetClient() {
                           ) : (
                             <span className="text-muted">{e.taskId.slice(0, 8)}…</span>
                           )}
-                          {e.note && <span className="text-xs text-muted italic block truncate">{e.note}</span>}
+                          {e.note && (
+                            <span className="text-xs text-muted italic block whitespace-pre-line break-words line-clamp-3 mt-0.5" title={e.note}>
+                              {e.note}
+                            </span>
+                          )}
                         </td>
                         <td className="font-mono text-xs text-muted">{fmtDateTime(e.startedAt)}</td>
                         <td className={`text-right font-mono font-medium ${isRunning ? 'text-[color:var(--brand)]' : ''}`}>

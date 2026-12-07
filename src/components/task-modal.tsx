@@ -120,7 +120,8 @@ type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'off';
 // ============================================================
 type TaskModalContextValue = {
   openEdit: (taskId: string) => void;
-  openNew: () => void;
+  /** Abre a criação; `preset` pré-preenche (ex.: duplicar tarefa). */
+  openNew: (preset?: Partial<Task>) => void;
   close: () => void;
 };
 
@@ -377,6 +378,10 @@ function MentionDropdown({ picker }: { picker: MentionPickerState }) {
 export function TaskModalProvider({ children }: { children: React.ReactNode }) {
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [preset, setPreset] = useState<Partial<Task> | null>(null);
+  // Muda a cada abertura da criação: remonta o modal (duplicar de dentro de
+  // uma tarefa aberta troca o conteúdo na hora)
+  const [novaSeq, setNovaSeq] = useState(0);
   const tasksById = useTasksById();
   // Cliente externo usa só o modal do portal; o modal da tarefa é do time
   const { viewerRole } = useData();
@@ -412,11 +417,14 @@ export function TaskModalProvider({ children }: { children: React.ReactNode }) {
     },
     [syncUrlTaskParam],
   );
-  const openNew = useCallback(() => {
-    track('task_new_open');
+  const openNew = useCallback((p?: Partial<Task>) => {
+    track('task_new_open', p ? { props: { duplicada: true } } : undefined);
+    setPreset(p ?? null);
+    setNovaSeq((n) => n + 1);
     setIsNew(true);
     setOpenTaskId('__new__');
-  }, []);
+    syncUrlTaskParam(null);
+  }, [syncUrlTaskParam]);
   const close = useCallback(() => {
     setOpenTaskId(null);
     setIsNew(false);
@@ -470,7 +478,12 @@ export function TaskModalProvider({ children }: { children: React.ReactNode }) {
       {children}
       {openTaskId !== null && !ehCliente && (
         isNew || tasksById.has(openTaskId) ? (
-          <TaskModal taskId={isNew ? null : openTaskId} onClose={close} />
+          <TaskModal
+            key={isNew ? `nova-${novaSeq}` : "tarefa"}
+            taskId={isNew ? null : openTaskId}
+            preset={isNew ? preset : null}
+            onClose={close}
+          />
         ) : (
           <CarregandoTarefa taskId={openTaskId} onFalha={close} />
         )
@@ -517,7 +530,15 @@ function CarregandoTarefa({ taskId, onFalha }: { taskId: string; onFalha: () => 
 // ============================================================
 // Modal — leva o trabalho pesado
 // ============================================================
-function TaskModal({ taskId, onClose }: { taskId: string | null; onClose: () => void }) {
+function TaskModal({
+  taskId,
+  preset,
+  onClose,
+}: {
+  taskId: string | null;
+  preset?: Partial<Task> | null;
+  onClose: () => void;
+}) {
   const {
     clientes,
     pessoas,
@@ -538,6 +559,10 @@ function TaskModal({ taskId, onClose }: { taskId: string | null; onClose: () => 
   const clientesById = useClientesById();
   const projetosById = useProjetosById();
   const pessoasById = usePessoasById();
+  const nomesHistorico = useMemo<NomesHistorico>(
+    () => ({ pessoas: pessoasById, clientes: clientesById, projetos: projetosById }),
+    [pessoasById, clientesById, projetosById],
+  );
   const tasksById = useTasksById();
   const toast = useToastSafe();
 
@@ -548,7 +573,9 @@ function TaskModal({ taskId, onClose }: { taskId: string | null; onClose: () => 
   const source = taskId ? tasksById.get(taskId) ?? null : null;
 
   // ===== Editing state =====
-  const [editing, setEditing] = useState<Task>(() => (source ? { ...source } : blankEditing()));
+  const [editing, setEditing] = useState<Task>(() =>
+    source ? { ...source } : { ...blankEditing(), ...(preset ?? {}) },
+  );
   const editingRef = useRef(editing);
   editingRef.current = editing;
 
@@ -975,6 +1002,32 @@ function TaskModal({ taskId, onClose }: { taskId: string | null; onClose: () => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId]);
 
+  // Nota de horas vira comentário interno "[timesheet]" (trigger no banco).
+  // Quando surge um lançamento com nota nesta tarefa com o modal aberto,
+  // recarrega a conversa para o comentário aparecer sem reabrir.
+  const notasHoras = useMemo(
+    () => (editing.id ? timeEntries.filter((te) => te.taskId === editing.id && (te.note ?? '').trim()).length : 0),
+    [timeEntries, editing.id],
+  );
+  const notasHorasRef = useRef<{ id: string | undefined; n: number }>({ id: undefined, n: 0 });
+  useEffect(() => {
+    const antes = notasHorasRef.current;
+    notasHorasRef.current = { id: editing.id, n: notasHoras };
+    if (!editing.id || antes.id !== editing.id || notasHoras <= antes.n) return;
+    const id = editing.id;
+    void sb
+      .from('task_comments')
+      .select(
+        'id, parent_id, author, author_external_id, author_pessoa_id, body, posted_em, criado_em, edited_em, external_source, external_id, visivel_cliente, from_cliente, kind',
+      )
+      .eq('task_id', id)
+      .order('posted_em', { ascending: true, nullsFirst: true })
+      .order('criado_em', { ascending: true })
+      .then(({ data }) => {
+        if (data && editingRef.current.id === id) setComments(data as Comment[]);
+      });
+  }, [notasHoras, editing.id, sb]);
+
   // Signed URLs dos anexos. Refaz quando a lista muda.
   useEffect(() => {
     if (attachments.length === 0) {
@@ -1145,6 +1198,9 @@ function TaskModal({ taskId, onClose }: { taskId: string | null; onClose: () => 
           for (const k of CAMPOS_TARDIOS) baseTardiaRef.current[k] = e[k];
           if (campos.length) track('task_update', { task_id: e.id, props: { campos, origem: 'modal' } });
           const TRACKED: { jsKey: keyof Task; field: string; fmt: (v: unknown) => string | null }[] = [
+            { jsKey: 'titulo', field: 'titulo', fmt: (v) => ((v as string) || '').trim() || null },
+            { jsKey: 'clienteId', field: 'cliente', fmt: (v) => (v as string) || null },
+            { jsKey: 'projetoId', field: 'projeto', fmt: (v) => (v as string) || null },
             { jsKey: 'prazo', field: 'prazo', fmt: (v) => (v as string) || null },
             { jsKey: 'esforco', field: 'esforco', fmt: (v) => (v == null ? null : String(v)) },
             { jsKey: 'prioridade', field: 'prioridade', fmt: (v) => (v as string) || null },
@@ -1455,6 +1511,39 @@ function TaskModal({ taskId, onClose }: { taskId: string | null; onClose: () => 
     onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing.id, autosaveNow, onClose]);
+
+  // ============ Duplicar ============
+  // Salva pendências da tarefa atual e abre a criação com os mesmos dados
+  // (mesmo cliente, ajustável). Não copia número, etapa, horas, conversa,
+  // anexos nem histórico; o checklist vem todo desmarcado.
+  const { openNew: abrirNova } = useTaskModal();
+  const duplicar = useCallback(async () => {
+    if (saveStateRef.current === 'dirty' && editing.id) {
+      const res = await autosaveNow();
+      if (res && 'ok' in res && !res.ok) return;
+    }
+    const e = editingRef.current;
+    track('task_duplicar', { task_id: e.id });
+    abrirNova({
+      titulo: e.titulo,
+      descricao: e.descricao ?? '',
+      valorEsperado: e.valorEsperado ?? '',
+      criterioAceite: e.criterioAceite ?? '',
+      clienteId: e.clienteId,
+      projetoId: e.projetoId,
+      pessoaId: e.pessoaId,
+      prioridade: e.prioridade,
+      esforco: e.esforco,
+      complexidade: e.complexidade,
+      prazo: e.prazo,
+      escopo: [...(e.escopo ?? [])],
+      areaTecnica: e.areaTecnica ?? null,
+      tipoTrabalho: e.tipoTrabalho,
+      visivelCliente: e.visivelCliente,
+      privada: e.privada,
+      checklist: (e.checklist ?? []).map((c) => ({ body: c.body, done: false })),
+    });
+  }, [editing.id, autosaveNow, abrirNova]);
 
   // ESC fecha · MAS bloqueado quando autosave falhou (gate de campo
   // obrigatório). Só botão de fechar (×) consegue sair sem persistir
@@ -2047,9 +2136,9 @@ function TaskModal({ taskId, onClose }: { taskId: string | null; onClose: () => 
                           <span className="text-muted"> mudou </span>
                           <span className="font-medium">{labelField(h.field)}</span>
                           <span className="text-muted"> de </span>
-                          <span className="font-medium">{formatFieldValue(h.field, h.from_value, pessoasById)}</span>
+                          <span className="font-medium">{formatFieldValue(h.field, h.from_value, nomesHistorico)}</span>
                           <span className="text-muted"> → </span>
-                          <span className="font-medium">{formatFieldValue(h.field, h.to_value, pessoasById)}</span>
+                          <span className="font-medium">{formatFieldValue(h.field, h.to_value, nomesHistorico)}</span>
                         </span>
                       )}
                     </div>
@@ -2612,6 +2701,7 @@ function TaskModal({ taskId, onClose }: { taskId: string | null; onClose: () => 
       onToggleRadar={toggleRadar}
       onArquivar={arquivarTask}
       onDesarquivar={desarquivarTask}
+      onDuplicar={duplicar}
       onExcluir={deleteTask}
       onFechar={() => close()}
       onFecharForcado={() => close({ force: true })}
@@ -3007,6 +3097,9 @@ function labelField(f: string): string {
   return (
     (
       {
+        titulo: 'título',
+        cliente: 'cliente',
+        projeto: 'projeto',
         prazo: 'prazo',
         esforco: 'esforço',
         prioridade: 'prioridade',
@@ -3016,19 +3109,28 @@ function labelField(f: string): string {
         escopo: 'escopo',
         tempo_real_horas: 'tempo real',
         bloqueado_por: 'bloqueado por',
+        area_tecnica: 'área técnica',
+        visivel_cliente: 'visível ao cliente',
+        valor_entregue: 'valor entregue',
+        solucao_implementada: 'solução',
       } as Record<string, string>
     )[f] ?? f
   );
 }
 
-function formatFieldValue(
-  field: string,
-  v: string | null,
-  pessoasById: Map<string, { nome: string }>,
-): string {
+type NomesHistorico = {
+  pessoas: Map<string, { nome: string }>;
+  clientes: Map<string, { nome: string }>;
+  projetos: Map<string, { nome: string }>;
+};
+
+function formatFieldValue(field: string, v: string | null, nomes: NomesHistorico): string {
   if (v == null || v === '') return '∅';
   if (field === 'prazo') return fmtDate(v);
-  if (field === 'pessoa') return pessoasById.get(v)?.nome ?? '—';
+  if (field === 'pessoa') return nomes.pessoas.get(v)?.nome ?? '—';
+  if (field === 'cliente') return nomes.clientes.get(v)?.nome ?? '—';
+  if (field === 'projeto') return nomes.projetos.get(v)?.nome ?? '—';
+  if (field === 'visivel_cliente') return v === 'true' ? 'sim' : 'não';
   if (field === 'esforco' || field === 'tempo_real_horas') return v + 'h';
   return String(v);
 }

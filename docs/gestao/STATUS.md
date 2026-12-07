@@ -377,6 +377,17 @@ Tags · Tipo de trabalho · Dependências UI · Templates de projeto · WhatsApp
 
 **Ideia registrada** (não iniciada): página `/perfil` + calendário de férias + aprovação via task. Escopo em `~/.claude/plans/nested-churning-octopus.md`
 
+**Sugestões do time · tarefa #01861 "Melhorias no app" (triadas com o Felipe em 07/12/2026)**
+→ Feitas em 07/12 (v1.03.342): comentário inteiro no Timesheet · Duplicar tarefa (menu ··· do modal) · histórico com título, cliente e projeto (e edição em massa do Backlog) · nota de horas vira comentário interno `[timesheet]` na conversa
+→ **Próximo**:
+  - Revisar o Briefing com foco nas pendências + botão para atualizar Briefing/standup (decidir junto com o item 4, que previa cortar o Briefing)
+  - Seção de PMO integrada ao app: roadmap e status report por cliente
+  - Espaço no portal do cliente para entregar análises, dashboards e afins (pedido da Bodytech)
+→ **Médio prazo**:
+  - Horas de sustentação por cliente: horas contratadas/mês no projeto, consumo do mês e alerta em 80% e 100%
+  - Controle de férias/ausências, descontando da capacidade (liga com a ideia `/perfil` acima)
+  - Documentação pelo app: retrospectiva mensal e anual para clientes (começar com relatório gerado por IA via `get_atividade`)
+
 Fora do NEXT: A.8 Workspaces · Bucket B (IA; B.4 sai com o item 2) · C.11 (depende de adoção de horas ≥60%) · celular (fechado)
 
 ---

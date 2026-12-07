@@ -95,6 +95,8 @@ export type TaskModalV2Props = {
   onToggleRadar: () => void;
   onArquivar: () => void;
   onDesarquivar: () => void;
+  /** Abre a criação com os dados desta tarefa */
+  onDuplicar: () => void;
   onExcluir: () => void;
   onFechar: () => void;
   onFecharForcado: () => void;
@@ -756,7 +758,7 @@ export function Passos({ editing, onTransicao, interna = false }: { editing: Tas
 // Rodapé: menu ··· (dependência, arquivar, excluir)
 // ============================================================
 function MenuMais(props: TaskModalV2Props) {
-  const { editing, isAdmin, onArquivar, onDesarquivar, onExcluir, set, tasks } = props;
+  const { editing, isAdmin, onArquivar, onDesarquivar, onDuplicar, onExcluir, set, tasks } = props;
   const p = usePop();
   const [modo, setModo] = useState<'menu' | 'dep'>('menu');
   const [busca, setBusca] = useState('');
@@ -792,6 +794,9 @@ function MenuMais(props: TaskModalV2Props) {
         {modo === 'menu' ? (
           <>
             <Op onClick={() => setModo('dep')}>Marcar dependência</Op>
+            {editing.id && (
+              <Op onClick={() => { p.close(); onDuplicar(); }}>Duplicar</Op>
+            )}
             {editing.arquivadoEm ? (
               <Op onClick={() => { p.close(); onDesarquivar(); }}>Desarquivar</Op>
             ) : (
