@@ -107,3 +107,14 @@ export function fmtDataCurta(iso: string | null | undefined): string {
   if (!y || !m || !d) return '';
   return y === String(new Date().getFullYear()) ? `${d}/${m}` : `${d}/${m}/${y.slice(2)}`;
 }
+
+/** Número da tarefa no formato de ticket: #00123 */
+export function fmtNumero(n: number | null | undefined): string {
+  return n ? `#${String(n).padStart(5, '0')}` : '';
+}
+
+/** Busca por número: "#123", "00123" ou "123" casam com a tarefa 123 */
+export function casaNumero(q: string, n: number | null | undefined): boolean {
+  const s = q.trim().replace(/^#/, '');
+  return !!n && /^\d+$/.test(s) && Number(s) === n;
+}

@@ -22,6 +22,7 @@ import {
 } from '@/lib/task-constants';
 import type { Cliente, Pessoa, Projeto, Task, TimeEntry } from '@/lib/types';
 import { voltaSemJustificativa } from '@/lib/task-utils';
+import { NumeroTarefa } from '@/components/numero-tarefa';
 
 // ============================================================
 // Tipos
@@ -923,6 +924,7 @@ export function TaskModalV2(props: TaskModalV2Props) {
       <div className="m2-head-main">
         <div className="m2-eyebrow">
           {nova ? (cliente ? `${cliente.nome} · Nova tarefa` : 'Nova tarefa') : (cliente?.nome ?? 'Sem cliente')}
+          {!nova && editing.numero ? <> · <NumeroTarefa numero={editing.numero} /></> : null}
           {editing.criadoPorCliente && <span> · aberta pelo cliente</span>}
           {editing.criadoPorIa && <span> · criada por IA</span>}
           {(editing.reopenCount || 0) > 0 && <span> · reaberta {editing.reopenCount}x</span>}

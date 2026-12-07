@@ -166,7 +166,7 @@ const getTasksSchema = {
   q: z
     .string()
     .optional()
-    .describe("Busca por texto no título e na solicitação (sem diferenciar maiúsculas). Ex: 'Rodocred', 'termo de aceite'."),
+    .describe("Busca por texto no título e na solicitação (sem diferenciar maiúsculas), ou pelo número da tarefa ('#00123', '123'). Ex: 'Rodocred', 'termo de aceite'."),
   limit: z
     .number()
     .int()

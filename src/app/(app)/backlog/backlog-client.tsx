@@ -1,5 +1,6 @@
 'use client';
 import { track } from '@/lib/telemetry';
+import { casaNumero, fmtNumero } from '@/lib/format';
 
 /**
  * Backlog — Onda 0 · Bloco 2.2
@@ -225,10 +226,11 @@ export function BacklogClient() {
         const proj = projetosById.get(t.projetoId)?.nome ?? '';
         const pess = pessoasById.get(t.pessoaId)?.nome ?? '';
         const hay = [
+          fmtNumero(t.numero),
           t.titulo, t.descricao ?? '', cli, proj, pess,
           t.prioridade, t.status, t.subetapa,
         ].join(' ').toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.includes(q) && !casaNumero(q, t.numero)) return false;
       }
       if (f.cliente === EMPTY) {
         if (t.clienteId) return false;
@@ -816,6 +818,7 @@ export function BacklogClient() {
                     </td>
                     <td>
                       <div className="tbl-title" title={t.titulo}>
+                        {t.numero ? <span className="tbl-num">{fmtNumero(t.numero)}</span> : null}
                         {ePrivada(t) && <span className="priv-chip mr-1" title="Task privada"><Icon name="lock" size={9} /></span>}
                         {t.criadoPorIa && <TagIA className="mr-1" />}
                         {t.radar && <RadarBadge className="mr-1" />}

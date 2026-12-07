@@ -1,5 +1,6 @@
 'use client';
 import { track } from '@/lib/telemetry';
+import { casaNumero, fmtNumero } from '@/lib/format';
 
 /**
  * Command Palette — Onda 0 · 4.G
@@ -101,6 +102,8 @@ function Palette({ onClose }: { onClose: () => void }) {
       .filter(
         (t) =>
           !query ||
+          casaNumero(query, t.numero) ||
+          fmtNumero(t.numero).includes(query) ||
           (t.titulo || '').toLowerCase().includes(query) ||
           (t.descricao || '').toLowerCase().includes(query),
       )
@@ -112,7 +115,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         id: 'task-' + t.id,
         kind: 'tarefa',
         label: t.titulo,
-        hint: `${cli} · ${proj} · ${lblStatus(t.status)}`,
+        hint: `${t.numero ? fmtNumero(t.numero) + ' · ' : ''}${cli} · ${proj} · ${lblStatus(t.status)}`,
         action: () => openEdit(t.id),
       });
     }

@@ -109,11 +109,11 @@ Deno.serve(async (req) => {
   const tasks: Record<string, unknown>[] = [];
   for (let i = 0; i < ids.length; i += 300) {
     const { data } = await sb.from('tasks')
-      .select('id, titulo, status, subetapa, prioridade, prazo, pessoa_id, cliente_id, privada, criado_em, criado_por_cliente, criado_por_ia, clientes ( nome, privado ), projetos ( nome, privado )')
+      .select('id, numero, titulo, status, subetapa, prioridade, prazo, pessoa_id, cliente_id, privada, criado_em, criado_por_cliente, criado_por_ia, clientes ( nome, privado ), projetos ( nome, privado )')
       .in('id', ids.slice(i, i + 300));
     tasks.push(...(data ?? []));
   }
-  type T = { id: string; titulo: string; status: string; subetapa: string; prioridade: string | null; prazo: string | null;
+  type T = { id: string; numero: number | null; titulo: string; status: string; subetapa: string; prioridade: string | null; prazo: string | null;
     pessoa_id: string | null; cliente_id: string | null; privada: boolean; criado_em: string;
     criado_por_cliente: boolean | null; criado_por_ia: boolean | null;
     clientes: { nome: string; privado: boolean } | null; projetos: { nome: string; privado: boolean } | null };
@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
     if (pessoaId && raw.pessoa_id !== pessoaId) continue;
     visiveis.set(raw.id, raw);
   }
-  const ref = (t: T) => ({ task_id: t.id, titulo: t.titulo, cliente: t.clientes?.nome ?? null, responsavel: t.pessoa_id ? nomeDe.get(t.pessoa_id) ?? null : null });
+  const ref = (t: T) => ({ task_id: t.id, numero: t.numero, titulo: t.titulo, cliente: t.clientes?.nome ?? null, responsavel: t.pessoa_id ? nomeDe.get(t.pessoa_id) ?? null : null });
   const nomeOuId = (v: string | null) => (v ? nomeDe.get(v) ?? v : null);
 
   const etapas: unknown[] = [];

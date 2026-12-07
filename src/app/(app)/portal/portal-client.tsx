@@ -21,7 +21,7 @@ import { createPortal } from 'react-dom';
 import { useData } from '@/lib/data-store';
 import { ROLE, STATUS, SUB_LABELS, SUBS_FLAT_ORDER } from '@/lib/task-constants';
 import { atrasada as isAtrasada } from '@/lib/task-utils';
-import { fmtDate, fmtDataCurta } from '@/lib/format';
+import { casaNumero, fmtDate, fmtDataCurta, fmtNumero } from '@/lib/format';
 import type { Task } from '@/lib/types';
 import { usePortalData } from './use-portal-data';
 import { usePortalNomes } from './use-portal-nomes';
@@ -35,11 +35,11 @@ import { TaskCard } from '@/components/task-card/task-card';
 
 /** 5 colunas do Kanban do Portal. Homologação e Bloqueado são onde o
  *  cliente costuma ter ação pendente. Etapas pós-homologação (revisão,
- *  pronto p/ produção, implantação) ficam em "Em desenvolvimento" — a
- *  subetapa no card diz exatamente onde está. */
+ *  pronto p/ produção, implantação) ficam em "Em andamento" · a subetapa
+ *  no card diz onde está, e pronto/implantação ganham destaque verde. */
 const PORTAL_COLS = [
   { key: 'backlog', label: 'Backlog', subs: ['backlog', 'priorizado', 'em_definicao', 'escopo_definido'] },
-  { key: 'desenvolvimento', label: 'Em desenvolvimento', subs: ['em_desenvolvimento', 'em_revisao', 'pronto_producao', 'em_implantacao'] },
+  { key: 'desenvolvimento', label: 'Em andamento', subs: ['em_desenvolvimento', 'em_revisao', 'pronto_producao', 'em_implantacao'] },
   { key: 'homologacao', label: 'Em homologação', subs: ['em_homologacao'] },
   { key: 'bloqueado', label: 'Bloqueado', subs: ['bloqueado'] },
   { key: 'concluido', label: 'Concluído', subs: ['concluido'] },
@@ -60,6 +60,12 @@ function acaoDoCliente(t: Task): 'homologar' | 'responder' | null {
   if (t.subetapa === 'bloqueado' && t.bloqueadoPor === 'cliente' && !t.pendenciaRespondidaEm) return 'responder';
   return null;
 }
+
+/** Já aprovada e a caminho da produção: destaque verde no card (sem ação do cliente) */
+const QUASE_ENTREGUE: Record<string, string> = {
+  pronto_producao: 'Pronta para produção',
+  em_implantacao: 'Em implantação',
+};
 
 /** Concluídas visíveis: só do mês anterior em diante. */
 function inicioMesAnteriorMs(): number {
@@ -86,6 +92,14 @@ function compararPortal(a: Task, b: Task): number {
   const pd = (PRIO_RANK[a.prioridade] ?? 9) - (PRIO_RANK[b.prioridade] ?? 9);
   if (pd !== 0) return pd;
   return (a.prazo || '9999') < (b.prazo || '9999') ? -1 : 1;
+}
+
+/** Dentro de cada coluna do Kanban: etapa mais avançada primeiro e, na mesma
+ *  etapa, prazo mais apertado primeiro (sem prazo no fim) */
+function compararColunaKanban(a: Task, b: Task): number {
+  const ed = rankEtapa(b) - rankEtapa(a);
+  if (ed !== 0) return ed;
+  return (a.prazo || '9999-12-31').localeCompare(b.prazo || '9999-12-31');
 }
 
 const VIEW_LS_KEY = 'kliente360-portal-view';
@@ -264,6 +278,7 @@ export function PortalClient() {
         if (t.status === STATUS.CONCLUIDO && concluidaEmMs(t) < cutoff) return false;
         if (qq) {
           const hay = [
+          fmtNumero(t.numero),
             t.titulo,
             t.descricao ?? '',
             projetosById.get(t.projetoId)?.nome ?? '',
@@ -271,7 +286,7 @@ export function PortalClient() {
             t.prioridade,
             SUB_LABELS[t.subetapa] ?? t.subetapa,
           ].join(' ').toLowerCase();
-          if (!hay.includes(qq)) return false;
+          if (!hay.includes(qq) && !casaNumero(qq, t.numero)) return false;
         }
         if (kbProjeto && t.projetoId !== kbProjeto) return false;
         if (kbPrio.size > 0 && !kbPrio.has(t.prioridade || '')) return false;
@@ -593,6 +608,7 @@ function PortalKanban({ tasks, pessoasById, projetosById, onOpenTask, today }: P
       const col = SUB_TO_COL[t.subetapa];
       if (col) m[col].push(t);
     }
+    for (const k of Object.keys(m) as PortalColKey[]) m[k].sort(compararColunaKanban);
     return m;
   }, [tasks]);
 
@@ -630,8 +646,9 @@ function PortalKanban({ tasks, pessoasById, projetosById, onOpenTask, today }: P
                   const pess = primeiroNome(pessoasById, t.pessoaId);
                   const atras = !!(t.prazo && t.prazo < today && t.status !== STATUS.CONCLUIDO);
                   // Card compacto; com ação do cliente ganha a borda e o rodapé do mobile
+                  const quase = acao ? null : QUASE_ENTREGUE[t.subetapa] ?? null;
                   return (
-                    <div key={t.id} className={acao ? 'portal-mcard-acao' : undefined}>
+                    <div key={t.id} className={acao ? 'portal-mcard-acao' : quase ? 'portal-mcard-acao portal-mcard-ok' : undefined}>
                       <button
                         type="button"
                         onClick={() => onOpenTask(t)}
@@ -646,6 +663,7 @@ function PortalKanban({ tasks, pessoasById, projetosById, onOpenTask, today }: P
                           {SUB_LABELS[t.subetapa] ?? t.subetapa}
                         </div>
                         <div className="flex items-center gap-1.5 text-[10px] text-muted font-mono">
+                          {t.numero ? <span className="shrink-0">{fmtNumero(t.numero)}</span> : null}
                           {pess && <span className="truncate">{pess}</span>}
                           {t.prioridade && (
                             <span className={`pri pri-${t.prioridade} shrink-0`}>
@@ -661,6 +679,7 @@ function PortalKanban({ tasks, pessoasById, projetosById, onOpenTask, today }: P
                         </div>
                       </button>
                       {acao && <div className="portal-mcard-acao-tag">⚠ {ACAO_LABEL[acao]}</div>}
+                      {quase && <div className="portal-mcard-acao-tag">✓ {quase}</div>}
                     </div>
                   );
                 })}
@@ -771,7 +790,10 @@ function PortalLista({ tasks, pessoasById, projetosById, onOpenTask, today }: Po
             return (
               <tr key={t.id} className="cursor-pointer hover:bg-brand-tint" onClick={() => onOpenTask(t)}>
                 <td>
-                  <div className="tbl-title" title={t.titulo}>{t.titulo}</div>
+                  <div className="tbl-title" title={t.titulo}>
+                    {t.numero ? <span className="tbl-num">{fmtNumero(t.numero)}</span> : null}
+                    {t.titulo}
+                  </div>
                   {acao && (
                     <div className="text-[10px] font-semibold text-[color:var(--warn)]">
                       ⚠ {ACAO_LABEL[acao]}
@@ -901,8 +923,9 @@ function PortalMobileLista(props: PortalMobileProps) {
         ) : (
           lista.map((t) => {
             const acao = acaoDoCliente(t);
+            const quase = acao ? null : QUASE_ENTREGUE[t.subetapa] ?? null;
             return (
-              <div key={t.id} className={acao ? 'portal-mcard-acao' : undefined}>
+              <div key={t.id} className={acao ? 'portal-mcard-acao' : quase ? 'portal-mcard-acao portal-mcard-ok' : undefined}>
                 <TaskCard
                   task={t}
                   cliente={projetosById.get(t.projetoId)?.nome ?? '—'}
@@ -912,6 +935,7 @@ function PortalMobileLista(props: PortalMobileProps) {
                   onClick={() => onOpenTask(t)}
                 />
                 {acao && <div className="portal-mcard-acao-tag">⚠ {ACAO_LABEL[acao]}</div>}
+                {quase && <div className="portal-mcard-acao-tag">✓ {quase}</div>}
               </div>
             );
           })

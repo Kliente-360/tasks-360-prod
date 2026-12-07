@@ -25,6 +25,7 @@ import { fmtDataCurta, fmtPostedEm } from '@/lib/format';
 import { STATUS, SUB_LABELS } from '@/lib/task-constants';
 import { sumTimeEntriesHours, validateSubetapaAdvance } from '@/lib/task-utils';
 import { useTaskModal } from '@/components/task-modal';
+import { NumeroTarefa } from '@/components/numero-tarefa';
 import { ChipLista, ChipPrazo, Passos, PRIORIDADES, Saida } from '@/components/task-modal-v2';
 import { aplicarTransicaoEtapa, type OpcoesTransicao } from '@/lib/transicao-etapa';
 import type { Task } from '@/lib/types';
@@ -359,6 +360,9 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
   const [imagemAberta, setImagemAberta] = useState<string | null>(null);
   // Celular: detalhes e conversa em abas (a conversa ficava no fim da rolagem)
   const [abaMobile, setAbaMobile] = useState<'detalhes' | 'conversa'>('conversa');
+  // Coluna da direita: Conversa, Anexos e Checklist (como no modal interno)
+  const [abaLado, setAbaLado] = useState<'conversa' | 'anexos' | 'checklist'>('conversa');
+  const [enviandoAnexo, setEnviandoAnexo] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const taskId = task?.id ?? '';
@@ -451,8 +455,8 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
           .order('posted_em', { ascending: true, nullsFirst: true })
           .order('criado_em', { ascending: true }),
         sb.from('tasks').select('descricao, valor_esperado, solucao_implementada').eq('id', id).single(),
-        // RLS: cliente só recebe imagens visíveis a ele
-        sb.from('task_attachments').select(ANEXO_COLS).eq('task_id', id).order('criado_em', { ascending: true }),
+        // Só as imagens visíveis ao cliente (o time vê o portal como o cliente vê)
+        sb.from('task_attachments').select(ANEXO_COLS).eq('task_id', id).eq('visivel_cliente', true).order('criado_em', { ascending: true }),
       ]);
       if (!c.error) setComments((c.data ?? []) as PortalComment[]);
       if (!a.error) {
@@ -598,6 +602,19 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
     void carregar(task.id);
   }, [newComment, pendentes, respondendo, task, busy, sb, clienteNome, toast, carregar, currentPessoa?.id, currentPessoa?.nome, viewerRole]);
 
+  // Anexo direto na tarefa (sem mensagem), visível ao cliente
+  const anexarNaTarefa = async (arquivos: File[]) => {
+    if (!task || !arquivos.length) return;
+    setEnviandoAnexo(true);
+    for (const file of arquivos) {
+      const r = await enviarImagem(sb, { taskId: task.id, file, autorPessoaId: currentPessoa?.id ?? null, commentId: null, visivelCliente: true });
+      if (r.erro) toast.error(r.erro);
+    }
+    setEnviandoAnexo(false);
+    track('anexo_imagem', { task_id: task.id, props: { origem: 'portal_aba_anexos', n: arquivos.length } });
+    void carregar(task.id);
+  };
+
   if (!task) return null;
 
   const agora = Date.now();
@@ -729,7 +746,10 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
         {/* Cabeçalho */}
         <header className="pmodal-head">
           <div className="pmodal-head-main">
-            <div className="pmodal-eyebrow">{cliente}</div>
+            <div className="pmodal-eyebrow">
+              {cliente}
+              {task.numero ? <> · <NumeroTarefa numero={task.numero} /></> : null}
+            </div>
             <h1 id="pmodal-title" className="pmodal-title">
               {task.titulo}
             </h1>
@@ -1030,17 +1050,6 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
                 </section>
               )}
 
-              {anexos.length > 0 && (
-                <section className="pmodal-section">
-                  <div className="pmodal-lbl">Evidências · {anexos.length}</div>
-                  <MiniaturasAnexos
-                    anexos={anexos}
-                    urls={anexoUrls}
-                    tamanho="lg"
-                    onAbrir={(a) => setImagemAberta(anexoUrls[a.id] ?? null)}
-                  />
-                </section>
-              )}
 
               <section className="pmodal-facts">
                 <div>
@@ -1065,7 +1074,57 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
             </div>
 
             <div className="pmodal-col-convo">
-              <div className="pmodal-lbl pmodal-convo-head">Conversa</div>
+              <div className="m2-tabs pmodal-abas-lado" role="tablist">
+                {([
+                  { k: 'conversa', label: 'Conversa', n: comments.length || null },
+                  { k: 'anexos', label: 'Anexos', n: anexos.length || null },
+                  { k: 'checklist', label: 'Checklist', n: task.checklist.length ? `${task.checklist.filter((i) => i.done).length}/${task.checklist.length}` : null },
+                ] as const).map((t) => (
+                  <button key={t.k} type="button" role="tab" aria-selected={abaLado === t.k} onClick={() => setAbaLado(t.k)}>
+                    {t.label}
+                    {t.n != null && <span className="n">{t.n}</span>}
+                  </button>
+                ))}
+              </div>
+              {abaLado === 'anexos' && (
+                <div className="pmodal-painel-lado">
+                  {anexos.length > 0 ? (
+                    <MiniaturasAnexos
+                      anexos={anexos}
+                      urls={anexoUrls}
+                      tamanho="lg"
+                      onAbrir={(a) => setImagemAberta(anexoUrls[a.id] ?? null)}
+                    />
+                  ) : (
+                    <div className="pmodal-empty">Nenhum anexo ainda.</div>
+                  )}
+                  <div className="pmodal-anexar">
+                    <BotaoAnexarImagem
+                      quantidadeAtual={0}
+                      disabled={enviandoAnexo}
+                      onEscolher={(arquivos) => void anexarNaTarefa(arquivos)}
+                    />
+                    <span>{enviandoAnexo ? 'Enviando…' : 'Adicionar imagem à tarefa'}</span>
+                  </div>
+                </div>
+              )}
+              {abaLado === 'checklist' && (
+                <div className="pmodal-painel-lado">
+                  {task.checklist.length ? (
+                    <ul className="pmodal-checklist">
+                      {task.checklist.map((item, i) => (
+                        <li key={item.id ?? i} className={item.done ? 'feito' : undefined}>
+                          <span className="pmodal-check" aria-hidden>{item.done && <Icon name="check" size={12} />}</span>
+                          <span>{item.body}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="pmodal-empty">Nenhum item no checklist.</div>
+                  )}
+                </div>
+              )}
+              {abaLado === 'conversa' && <>
               <Conversa
                 anexosPorMsg={anexosPorMsg}
                 urls={anexoUrls}
@@ -1135,6 +1194,7 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
                   </button>
                 </div>
               </div>
+              </>}
             </div>
           </div>
         </div>

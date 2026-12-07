@@ -1,5 +1,6 @@
 'use client';
 import { track } from '@/lib/telemetry';
+import { casaNumero, fmtNumero } from '@/lib/format';
 
 /**
  * Kanban — Onda 0 · Bloco 2.4
@@ -183,10 +184,11 @@ export function KanbanClient() {
         const proj = projetosById.get(t.projetoId)?.nome ?? '';
         const pess = pessoasById.get(t.pessoaId)?.nome ?? '';
         const hay = [
+          fmtNumero(t.numero),
           t.titulo, cli, proj, pess, t.descricao ?? '',
           t.prioridade, t.status, t.subetapa,
         ].join(' ').toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.includes(q) && !casaNumero(q, t.numero)) return false;
       }
       return true;
     });
@@ -613,6 +615,8 @@ function KCard({
             triar
           </span>
         )}
+        {/* Número da tarefa à direita da linha de dias, na mesma fonte */}
+        {t.numero ? <span className="ml-auto shrink-0 text-[10px] text-muted">{fmtNumero(t.numero)}</span> : null}
       </div>
     </div>
   );

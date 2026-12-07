@@ -21,6 +21,8 @@ export interface ChecklistItem {
 
 export interface Task {
   id: string;
+  /** Número da tarefa, estilo ticket (#00123): único, sequencial, dado pelo banco */
+  numero?: number;
   titulo: string;
   /** Lazy: undefined quando não carregada (boot exclui pra payload menor). */
   descricao?: string;

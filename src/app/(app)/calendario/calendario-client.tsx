@@ -1,5 +1,6 @@
 'use client';
 import { track } from '@/lib/telemetry';
+import { casaNumero, fmtNumero } from '@/lib/format';
 
 /**
  * Calendário — Onda 0 · Bloco 2.7
@@ -222,10 +223,11 @@ export function CalendarioClient() {
         const proj = projetosById.get(t.projetoId)?.nome ?? '';
         const pess = pessoasById.get(t.pessoaId)?.nome ?? '';
         const hay = [
+          fmtNumero(t.numero),
           t.titulo, cli, proj, pess, t.descricao ?? '',
           t.prioridade, t.status, t.subetapa,
         ].join(' ').toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (!hay.includes(q) && !casaNumero(q, t.numero)) return false;
       }
       return true;
     };

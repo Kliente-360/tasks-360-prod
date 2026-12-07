@@ -189,7 +189,7 @@ Deno.serve(async (req) => {
   // --- Query principal ---
   // Join via chave estrangeira: clientes, projetos, pessoas.
   let q = sb.from('tasks').select(
-    `id, titulo, status, subetapa, prazo, esforco, prioridade, tipo_trabalho, criado_por_ia, criado_em, privada, radar,
+    `id, numero, titulo, status, subetapa, prazo, esforco, prioridade, tipo_trabalho, criado_por_ia, criado_em, privada, radar,
      descricao, status_em, subetapa_em, aprovado_em, bloqueado_por, bloqueada_por_tasks,
      escopo, area_tecnica, valor_esperado, solucao_implementada, valor_entregue, tempo_real_horas,
      pessoa_id, cliente_id, projeto_id,
@@ -219,7 +219,13 @@ Deno.serve(async (req) => {
   if (pessoaIdFilter) q = q.eq('pessoa_id', pessoaIdFilter);
   if (clienteIdParam) q = q.eq('cliente_id', clienteIdParam);
   if (clienteNomeId) q = q.eq('cliente_id', clienteNomeId);
-  if (busca) q = q.or(`titulo.ilike.*${busca}*,descricao.ilike.*${busca}*`);
+  // "#00123", "00123" ou "123" também buscam pelo número da tarefa
+  const buscaNumero = /^#?\d+$/.test(busca) ? Number(busca.replace('#', '')) : null;
+  if (busca) {
+    q = buscaNumero
+      ? q.or(`numero.eq.${buscaNumero},titulo.ilike.*${busca}*`)
+      : q.or(`titulo.ilike.*${busca}*,descricao.ilike.*${busca}*`);
+  }
   if (projetoIdParam) q = q.eq('projeto_id', projetoIdParam);
   if (prazoDeParam)   q = q.gte('prazo', prazoDeParam);
   if (prazoAteParam)  q = q.lte('prazo', prazoAteParam);
@@ -237,7 +243,7 @@ Deno.serve(async (req) => {
   const today = todayIso();
 
   type Raw = {
-    id: string; titulo: string; status: string; subetapa: string | null;
+    id: string; numero: number | null; titulo: string; status: string; subetapa: string | null;
     prazo: string | null; esforco: number | null; prioridade: string | null;
     tipo_trabalho: string | null; criado_por_ia: boolean; criado_em: string;
     privada: boolean;
@@ -273,6 +279,7 @@ Deno.serve(async (req) => {
 
   const out = filtered.map(t => ({
     id:           t.id,
+    numero:       t.numero,
     titulo:       t.titulo,
     status:       t.status,
     subetapa:     t.subetapa,

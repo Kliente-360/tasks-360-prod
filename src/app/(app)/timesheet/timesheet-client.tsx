@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { fmtNumero } from '@/lib/format';
 import { useData, useHorasFrescas, useTasksById, useClientesById, useProjetosById, usePessoasById } from '@/lib/data-store';
 import { fmtDuration, useTimer } from '@/lib/use-timer';
 import { useTaskModal } from '@/components/task-modal';
@@ -423,6 +424,7 @@ export function TimesheetClient() {
                               className="text-left hover:text-brand hover:underline truncate max-w-full block"
                               onClick={() => openEdit(e.taskId)}
                             >
+                              {task.numero ? <span className="tbl-num">{fmtNumero(task.numero)}</span> : null}
                               {task.titulo}
                             </button>
                           ) : (

@@ -4041,3 +4041,26 @@ button.m2-vis-tag { cursor: pointer; }
    de overscroll dos modais, a roda parava sobre ele. Só a lista segura a rolagem */
 .fixed.inset-0 .notif-resumo * { overscroll-behavior: auto; }
 .fixed.inset-0 .notif-resumo .notif-resumo-lista { overscroll-behavior: contain; }
+
+/* Portal · coluna da direita com abas Conversa, Anexos e Checklist */
+.pmodal-abas-lado { padding: 0 20px; background: var(--surface-2); }
+.pmodal-painel-lado { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: grid; gap: 14px; align-content: start; }
+.pmodal-painel-lado > .pmodal-empty { padding: 0; }
+.pmodal-anexar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-soft); }
+.pmodal-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pmodal-checklist li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--ink); line-height: 1.45; }
+.pmodal-checklist li.feito { color: var(--muted); text-decoration: line-through; }
+.pmodal-check { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; border: 1.5px solid var(--line-strong);
+  display: grid; place-items: center; background: var(--bg); color: var(--green); }
+.pmodal-checklist li.feito .pmodal-check { border-color: var(--green); background: var(--green-tint); }
+.pmodal-abas-lado + .pmodal-convo, .pmodal-abas-lado + .pmodal-empty { padding-top: 16px; }
+/* Portal · pronta para produção / em implantação: mesma marca da ação do
+   cliente, em verde suave (boa notícia, sem ação pendente) */
+.portal-mcard-ok > .tcard, .portal-mcard-ok > .pk-card { border-color: color-mix(in srgb, var(--green) 55%, transparent); }
+.portal-mcard-ok > .portal-mcard-acao-tag { border-color: color-mix(in srgb, var(--green) 55%, transparent); background: var(--green-tint); color: var(--green); }
+
+/* Número da tarefa (#00123) · no cabeçalho dos modais, clicável para copiar */
+.num-tarefa { border: 0; background: none; padding: 0; font: inherit; font-family: var(--font-mono); letter-spacing: .02em; color: inherit; cursor: copy; }
+.num-tarefa:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+/* Número da tarefa antes do título nas tabelas (mesma fonte, mais apagado) */
+.tbl-num { color: var(--muted); font-weight: 400; margin-right: 6px; }

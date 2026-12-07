@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
 
   const { data: task, error: tErr } = await sb
     .from('tasks')
-    .select(`id, titulo, status, subetapa, prioridade, prazo, esforco, esforco_inicial, tipo_trabalho, area_tecnica,
+    .select(`id, numero, titulo, status, subetapa, prioridade, prazo, esforco, esforco_inicial, tipo_trabalho, area_tecnica,
       descricao, criterio_aceite, valor_esperado, solucao_implementada, valor_entregue, checklist,
       bloqueado_por, bloqueada_por_tasks, motivo_reabertura, reopen_count, visivel_cliente, privada, radar,
       criado_por_ia, criado_por_cliente, criado_em, status_em, subetapa_em, homologacao_em, aprovado_em, arquivado_em,
