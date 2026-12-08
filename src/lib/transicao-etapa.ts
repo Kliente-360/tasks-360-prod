@@ -16,6 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Task } from '@/lib/types';
 import { SUB_TO_MACRO } from '@/lib/task-constants';
 import { validateSubetapaAdvance } from '@/lib/task-utils';
+import { horasLancadasTarefa } from '@/lib/horas-tarefa';
 
 export interface OpcoesTransicao {
   mensagem?: { body: string; visivel: boolean };
@@ -41,7 +42,8 @@ export async function aplicarTransicaoEtapa(
   const para = patch.subetapa;
   if (!para || para === task.subetapa) return { ok: true };
 
-  const gate = validateSubetapaAdvance(task, para, { timeEntriesHours: ctx.horasLancadas, hasOpenPreReqs: ctx.hasOpenPreReqs });
+  const horas = await horasLancadasTarefa(sb, task.id, ctx.horasLancadas);
+  const gate = validateSubetapaAdvance(task, para, { timeEntriesHours: horas, hasOpenPreReqs: ctx.hasOpenPreReqs });
   if (!gate.ok) return gate;
   if (task.status === 'concluido' && para !== 'concluido' && !(patch.motivoReabertura ?? '').trim()) {
     return { ok: false, error: 'Informe o motivo da reabertura.' };

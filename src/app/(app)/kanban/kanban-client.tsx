@@ -1,4 +1,5 @@
 'use client';
+import { horasLancadasTarefa } from '@/lib/horas-tarefa';
 import { track } from '@/lib/telemetry';
 import { casaNumero, fmtNumero } from '@/lib/format';
 
@@ -262,7 +263,9 @@ export function KanbanClient() {
         }
       }
       // Gates Ondas 2.A + 2.B · escopo/esforco/tempo_real
-      const sumHoursForTask = sumTimeEntriesHours(timeEntries.filter((te) => te.taskId === t.id));
+      const sumHoursForTask = await horasLancadasTarefa(
+        sb, t.id, sumTimeEntriesHours(timeEntries.filter((te) => te.taskId === t.id)),
+      );
       const gate = validateSubetapaAdvance(taskForGate, newSub, { timeEntriesHours: sumHoursForTask });
       if (!gate.ok) {
         toast.error(gate.error);

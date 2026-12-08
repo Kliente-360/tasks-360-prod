@@ -44,6 +44,7 @@ import { useToastSafe } from '@/components/toast';
 import { createClient } from '@/lib/supabase/client';
 import { fmtBytes, fmtPostedEm, renderCommentBody } from '@/lib/format';
 import { fmtDate, lblStatus, missingFieldsForCurrentSubetapa, sumTimeEntriesHours, validateSubetapaAdvance } from '@/lib/task-utils';
+import { horasLancadasTarefa } from '@/lib/horas-tarefa';
 import { SUB_TO_MACRO } from '@/lib/task-constants';
 import { TASK_LIGHT_COLS as COLS_TAREFA, taskFromDb, timeEntryFromDb } from '@/lib/adapters';
 import { track } from '@/lib/telemetry';
@@ -610,24 +611,39 @@ function TaskModal({
     return !!prev && prev.status === 'concluido' && editing.subetapa !== 'concluido';
   }, [editing.id, editing.subetapa, tasksById]);
 
+  // Horas lançadas na tarefa. A soma local só tem o que a pessoa enxerga
+  // (interno vê os próprios lançamentos, store guarda 90 dias); o banco dá o
+  // total do time. Vale o maior dos dois.
+  const horasLocais = useMemo(
+    () => (editing.id ? sumTimeEntriesHours(timeEntries.filter((te) => te.taskId === editing.id)) : 0),
+    [timeEntries, editing.id],
+  );
+  const [horasDb, setHorasDb] = useState(0);
+  useEffect(() => {
+    if (!editing.id) { setHorasDb(0); return; }
+    let vivo = true;
+    void horasLancadasTarefa(sb, editing.id).then((n) => { if (vivo) setHorasDb(n); });
+    return () => { vivo = false; };
+  }, [editing.id, horasLocais, sb]);
+  const horasTarefa = Math.max(horasLocais, horasDb);
+  const horasTarefaRef = useRef(horasTarefa);
+  horasTarefaRef.current = horasTarefa;
+
   // Set de campos obrigatórios pendentes pra subetapa atual.
   const missingFields = useMemo(() => {
-    const sumHours = editing.id
-      ? sumTimeEntriesHours(timeEntries.filter((te) => te.taskId === editing.id))
-      : 0;
     return missingFieldsForCurrentSubetapa(editing, {
-      timeEntriesHours: sumHours,
+      timeEntriesHours: horasTarefa,
       wasConcluido,
       interna: !!clientesById.get(editing.clienteId)?.ehInterno,
     });
-  }, [editing, timeEntries, wasConcluido, clientesById]);
+  }, [editing, horasTarefa, wasConcluido, clientesById]);
 
   // Mesma regra do salvar (persist), checada antes de abrir o formulário da
   // transição: o aviso aparece ao clicar, não depois de escrever a mensagem
   const preChecarEtapa = useCallback(
     (sub: string): string | null => {
       const e = editingRef.current;
-      const horas = e.id ? sumTimeEntriesHours(timeEntries.filter((te) => te.taskId === e.id)) : 0;
+      const horas = e.id ? horasTarefaRef.current : 0;
       const hasOpenPreReqs = (e.bloqueadaPorTasks ?? []).some((id) => {
         const dep = tasksById.get(id);
         return dep && dep.status !== 'concluido' && !dep.arquivadoEm;
@@ -635,7 +651,7 @@ function TaskModal({
       const gate = validateSubetapaAdvance(e, sub, { timeEntriesHours: horas, hasOpenPreReqs, interna: !!clientesById.get(e.clienteId)?.ehInterno });
       return gate.ok ? null : gate.error;
     },
-    [timeEntries, tasksById, clientesById],
+    [tasksById, clientesById],
   );
 
   // Bucket V · M.2 · tabs do formulário (desktop)
@@ -1074,9 +1090,7 @@ function TaskModal({
       // Ondas 2.A + 2.B · gates por subetapa
       // (escopo em em_definicao+ · esforco em escopo_definido+ ·
       //  tempo_real em em_homologacao→concluido com fallback timesheet)
-      const sumHoursForTask = e.id
-        ? sumTimeEntriesHours(timeEntries.filter((te) => te.taskId === e.id))
-        : 0;
+      const sumHoursForTask = e.id ? horasTarefaRef.current : 0;
       // 3.B · pré-reqs abertas bloqueiam conclusão
       const hasOpenPreReqs = (e.bloqueadaPorTasks ?? []).some((id) => {
         const dep = tasksById.get(id);
@@ -1084,6 +1098,8 @@ function TaskModal({
       });
       const gate = validateSubetapaAdvance(e, e.subetapa, {
         timeEntriesHours: sumHoursForTask,
+        // Só cobra horas quando a etapa mudou nesta edição
+        exigirHoras: !e.id || tasksById.get(e.id)?.subetapa !== e.subetapa,
         hasOpenPreReqs,
         interna: !!clientesById.get(e.clienteId)?.ehInterno,
       });
@@ -1390,7 +1406,7 @@ function TaskModal({
         return { ok: true };
       }
     },
-    [sb, tasksById, clientesById, patchTask, replaceTask, upsertTask, currentPessoa?.id, currentPessoa?.nome, timeEntries],
+    [sb, tasksById, clientesById, patchTask, replaceTask, upsertTask, currentPessoa?.id, currentPessoa?.nome],
   );
 
   const autosaveNow = useCallback(async (opts?: { quiet?: boolean }) => {

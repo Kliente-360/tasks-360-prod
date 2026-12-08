@@ -257,13 +257,29 @@ describe('validateSubetapaAdvance (nov/2026)', () => {
   });
 
   it('conclui sem valor entregue, mas exige a solução implementada', () => {
-    expect(validateSubetapaAdvance(base, 'concluido').ok).toBe(true);
-    expect(validateSubetapaAdvance({ ...base, solucaoImplementada: '' }, 'concluido').ok).toBe(false);
+    expect(validateSubetapaAdvance(base, 'concluido', { timeEntriesHours: 2 }).ok).toBe(true);
+    expect(validateSubetapaAdvance({ ...base, solucaoImplementada: '' }, 'concluido', { timeEntriesHours: 2 }).ok).toBe(false);
   });
 
   it('tarefa interna conclui sem solução, mas ainda pede horas', () => {
-    expect(validateSubetapaAdvance({ ...base, solucaoImplementada: '' }, 'concluido', { interna: true }).ok).toBe(true);
-    expect(validateSubetapaAdvance({ ...base, solucaoImplementada: '', tempoRealHoras: 0 }, 'concluido', { interna: true }).ok).toBe(false);
+    expect(validateSubetapaAdvance({ ...base, solucaoImplementada: '' }, 'concluido', { interna: true, timeEntriesHours: 1 }).ok).toBe(true);
+    expect(validateSubetapaAdvance({ ...base, solucaoImplementada: '' }, 'concluido', { interna: true }).ok).toBe(false);
+  });
+
+  it('tempo real digitado à mão não libera concluir nem homologar sem horas lançadas (dez/2026)', () => {
+    expect(validateSubetapaAdvance(base, 'concluido').ok).toBe(false);
+    expect(validateSubetapaAdvance(base, 'em_homologacao').ok).toBe(false);
+    expect(validateSubetapaAdvance(base, 'em_homologacao', { timeEntriesHours: 0.5 }).ok).toBe(true);
+  });
+
+  it('não cobra horas quando a etapa não mudou', () => {
+    expect(validateSubetapaAdvance(base, 'concluido', { exigirHoras: false }).ok).toBe(true);
+  });
+
+  it('preenche o tempo real com a soma do Timesheet e ainda checa pré-requisitos', () => {
+    const r = validateSubetapaAdvance({ ...base, tempoRealHoras: null }, 'em_homologacao', { timeEntriesHours: 2.345 });
+    expect(r).toEqual({ ok: true, autoFillTempo: 2.35 });
+    expect(validateSubetapaAdvance({ ...base, tempoRealHoras: null }, 'concluido', { timeEntriesHours: 2, hasOpenPreReqs: true }).ok).toBe(false);
   });
 });
 

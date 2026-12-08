@@ -67,6 +67,7 @@ const PRIORIDADES = ['P0', 'P1', 'P2', 'P3'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+const EXIGEM_HORAS = ['em_homologacao', 'em_revisao', 'pronto_producao', 'em_implantacao', 'concluido'];
 const COLS = 'id, titulo, status, subetapa, bloqueado_por, valor_entregue, solucao_implementada, tempo_real_horas, area_tecnica, prioridade, prazo, pessoa_id, esforco, motivo_reabertura, visivel_cliente, privada, arquivado_em, clientes ( privado ), projetos ( privado )';
 const COLS_SAIDA = 'id, titulo, status, subetapa, bloqueado_por, prioridade, prazo, pessoa_id, esforco, valor_entregue, solucao_implementada, tempo_real_horas, area_tecnica, visivel_cliente';
 
@@ -139,6 +140,16 @@ Deno.serve(async (req) => {
         // Tarefa oculta para o cliente: a mensagem fica interna
         const visivel = exige.visivelCliente && t.visivel_cliente !== false;
         comentario = { body: valor, visivel, kind: exige.campo === 'motivo' && visivel ? 'pendencia' : null };
+      }
+    }
+    // Mesma regra do app (trigger trg_exige_horas_lancadas): homologação em
+    // diante e concluída pedem horas lançadas no Timesheet (log_horas)
+    if (EXIGEM_HORAS.includes(subetapa)) {
+      const { data: hs } = await sb.from('time_entries').select('started_at, ended_at').eq('task_id', taskId);
+      const total = (hs ?? []).reduce((acc: number, h: { started_at: string; ended_at: string | null }) =>
+        acc + Math.max(0, (h.ended_at ? Date.parse(h.ended_at) : Date.now()) - Date.parse(h.started_at)), 0);
+      if (!(total > 0)) {
+        return err(422, 'missing_horas', 'lance as horas da tarefa com log_horas antes de levá-la para homologação, revisão, produção ou concluída');
       }
     }
     const agora = new Date().toISOString();

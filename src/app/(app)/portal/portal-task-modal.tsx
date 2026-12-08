@@ -1,4 +1,5 @@
 'use client';
+import { horasLancadasTarefa } from '@/lib/horas-tarefa';
 import { track } from '@/lib/telemetry';
 
 /**
@@ -404,6 +405,14 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
     },
     [task, ehCliente, sb, patchTask, toast, currentPessoa?.id],
   );
+  const [horasDb, setHorasDb] = useState(0);
+  const taskIdHoras = task?.id;
+  useEffect(() => {
+    if (!taskIdHoras || ehCliente) { setHorasDb(0); return; }
+    let vivo = true;
+    void horasLancadasTarefa(sb, taskIdHoras).then((n) => { if (vivo) setHorasDb(n); });
+    return () => { vivo = false; };
+  }, [taskIdHoras, ehCliente, sb]);
   // Próximo passo (time): mesmas regras e botões do modal interno
   // A solução implementada não vem na lista do app (campo carregado à parte):
   // usa a dos detalhes, senão a regra de Concluir a daria como vazia
@@ -411,7 +420,8 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
     task ? { ...task, solucaoImplementada: task.solucaoImplementada ?? detalhes?.solucao ?? '' } : null;
   const contextoTransicao = () => {
     if (!task) return null;
-    const horas = sumTimeEntriesHours(timeEntries.filter((te) => te.taskId === task.id));
+    // Interno só enxerga os próprios lançamentos: vale o total do banco
+    const horas = Math.max(sumTimeEntriesHours(timeEntries.filter((te) => te.taskId === task.id)), horasDb);
     const hasOpenPreReqs = (task.bloqueadaPorTasks ?? []).some((id) => {
       const dep = tasks.find((x) => x.id === id);
       return !!dep && dep.status !== 'concluido' && !dep.arquivadoEm;
