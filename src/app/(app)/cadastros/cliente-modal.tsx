@@ -14,6 +14,7 @@ import { useData } from '@/lib/data-store';
 import { createClient } from '@/lib/supabase/client';
 import { clienteFromDb } from '@/lib/adapters';
 import { normalizeDominio } from '@/lib/utils';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 export type ClienteInitial = {
   id: string;
@@ -134,9 +135,7 @@ export function ClienteModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center modal-bg p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...fecharAoClicarFora(onClose)}
     >
       <div className="card max-w-md w-full p-5 md:p-6 text-left" role="dialog" aria-label="Editar cliente">
         <div className="flex items-center justify-between mb-4">

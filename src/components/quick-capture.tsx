@@ -18,6 +18,7 @@ import { useToast } from '@/components/toast';
 import { createClient } from '@/lib/supabase/client';
 import { taskFromDb } from '@/lib/adapters';
 import { emSegundoPlano } from '@/lib/em-segundo-plano';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 type Api = { open: () => void; close: () => void; isOpen: boolean };
 const Ctx = createContext<Api | null>(null);
@@ -110,9 +111,7 @@ function Modal({ onClose }: { onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 z-[80] flex items-start justify-center pt-[20vh] px-3 palette-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...fecharAoClicarFora(onClose)}
     >
       <div className="palette-shell w-full max-w-[560px]">
         <div className="palette-header">

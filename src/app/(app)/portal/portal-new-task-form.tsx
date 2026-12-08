@@ -21,6 +21,7 @@ import { TIPOS_TRABALHO } from '@/lib/task-constants';
 import { taskFromDb } from '@/lib/adapters';
 import { atalhoColar, enviarImagem, imagensDoClipboard, MAX_POR_MENSAGEM, TIPOS_IMAGEM } from '@/lib/anexos';
 import { ImagensPendentes, juntarPendentes } from '@/components/anexos-ui';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 type TipoTrabalho = (typeof TIPOS_TRABALHO)[number]['v'];
 type PrioCliente = 'baixa' | 'media' | 'alta' | 'urgente';
@@ -127,7 +128,7 @@ export function PortalNewTaskForm({
   }, [podeEnviar, titulo, descricao, valorEsperado, projetoId, prioridade, tipo, clienteId, upsertTask, toast, onClose, imagens, currentPessoa?.id]);
 
   return createPortal(
-    <div className="pmodal-backdrop" onClick={onClose}>
+    <div className="pmodal-backdrop" {...fecharAoClicarFora(onClose)}>
       <div
         className="pmodal pmodal-narrow"
         role="dialog"

@@ -13,6 +13,7 @@ import { useData } from '@/lib/data-store';
 import { createClient } from '@/lib/supabase/client';
 import { pessoaFromDb } from '@/lib/adapters';
 import { SKILL_GROUPS } from '@/lib/task-constants';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 export type PessoaInitial = {
   id: string;
@@ -168,9 +169,7 @@ export function PessoaModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center modal-bg p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...fecharAoClicarFora(onClose)}
     >
       {/* text-left: o modal é renderizado dentro da célula de ações da tabela,
           que alinha à direita */}

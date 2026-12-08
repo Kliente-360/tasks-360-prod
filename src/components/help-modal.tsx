@@ -15,6 +15,7 @@ import { track } from '@/lib/telemetry';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useData } from '@/lib/data-store';
 import { Icon } from '@/components/icons';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 // Lazy-load marked: ~90KB gzipped só pra render de markdown nos modais.
 // Carrega só na 1ª vez que o modal abre (dynamic import vira chunk separado).
@@ -158,9 +159,7 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 z-[80] bg-[color:var(--modal-bg)] flex items-center justify-center px-2 md:px-4 py-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...fecharAoClicarFora(onClose)}
     >
       <div className="bg-[color:var(--bg-elev)] border border-line rounded-lg shadow-[var(--shadow-modal)] w-full max-w-[920px] h-[92dvh] flex flex-col overflow-hidden">
         <div className="px-4 md:px-6 py-3 border-b border-line flex items-center justify-between gap-3 shrink-0">

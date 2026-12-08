@@ -32,6 +32,7 @@ import { CLEAR_FILTERS_EVENT } from '@/lib/events';
 import { getSharedFilters, patchSharedFilters, clearSharedFilters } from '@/lib/shared-filters';
 import type { Filters as StdFilters } from '@/lib/filters';
 import type { Cliente, Pessoa, Task } from '@/lib/types';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 // Sort manual (DnD) foi removido do Backlog do Alpine — não portamos.
 // Sort fica sempre em chain (asc/desc por coluna) ou, vazio, na ORDEM_PADRAO
@@ -1315,7 +1316,7 @@ function BacklogFilterSheet({
   function isSortActive(key: string) { return sortKeys[0]?.key === key; }
 
   return (
-    <div className="sheet-bg" onClick={onClose}>
+    <div className="sheet-bg" {...fecharAoClicarFora(onClose)}>
       <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Filtros do backlog">
         <div className="grab" />
         <h2>Filtros e ordem</h2>

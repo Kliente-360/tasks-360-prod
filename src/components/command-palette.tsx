@@ -34,6 +34,7 @@ import { useExportCsv } from '@/components/export';
 import { CLEAR_FILTERS_EVENT } from '@/lib/events';
 import { NAV } from '@/lib/nav';
 import { lblStatus } from '@/lib/task-utils';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 type Item = {
   id: string;
@@ -250,9 +251,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   return (
     <div
       className="fixed inset-0 z-[80] flex items-start justify-center pt-[10vh] px-3 palette-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...fecharAoClicarFora(onClose)}
     >
       <div className="palette-shell w-full max-w-[640px]">
         <div className="palette-header">

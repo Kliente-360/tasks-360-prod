@@ -23,6 +23,7 @@ import {
 import type { Cliente, Pessoa, Projeto, Task, TimeEntry } from '@/lib/types';
 import { voltaSemJustificativa } from '@/lib/task-utils';
 import { NumeroTarefa } from '@/components/numero-tarefa';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 // ============================================================
 // Tipos
@@ -1494,11 +1495,10 @@ export function TaskModalV2(props: TaskModalV2Props) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center modal-bg md:p-4 md:pt-[4dvh]"
-      onClick={(e) => {
-        if (e.target !== e.currentTarget) return;
+      {...fecharAoClicarFora(() => {
         if (saveState === 'error') return;
         onFechar();
-      }}
+      })}
       onPaste={(e) => {
         if (!nova) { onPaste(e); return; }
         const imgs = imagensDoClipboard(e);

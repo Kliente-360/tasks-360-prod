@@ -38,6 +38,7 @@ import {
   MiniaturasAnexos,
   VisualizadorImagem,
 } from '@/components/anexos-ui';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 interface PortalComment {
   id: string;
@@ -744,7 +745,7 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
   );
 
   return createPortal(
-    <div className="pmodal-backdrop" onClick={onClose}>
+    <div className="pmodal-backdrop" {...fecharAoClicarFora(onClose)}>
       <div
         className="pmodal"
         data-aba={abaMobile}

@@ -27,6 +27,7 @@ import { createClient } from '@/lib/supabase/client';
 import { fmtPostedEm } from '@/lib/format';
 import { Icon, type IconName } from '@/components/icons';
 import { useClickAway } from '@/lib/use-click-away';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 type NotifKind =
   | 'mention'
@@ -586,7 +587,7 @@ export function ResumoNotificacoes({
   return createPortal(
     <div
       className="fixed inset-0 z-[55] flex items-start justify-center modal-bg p-4 pt-[12dvh]"
-      onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}
+      {...fecharAoClicarFora(onFechar)}
     >
       <div className="notif-resumo bg-elev border border-line rounded-xl shadow-xl w-[680px] max-w-full max-h-[75dvh] flex flex-col overflow-hidden" role="dialog" aria-label="Notificações não lidas">
         <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-3">

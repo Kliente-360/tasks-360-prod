@@ -32,6 +32,7 @@ import { PortalNewTaskForm } from './portal-new-task-form';
 import { Icon } from '@/components/icons';
 import { useClickAway } from '@/lib/use-click-away';
 import { TaskCard } from '@/components/task-card/task-card';
+import { fecharAoClicarFora } from '@/lib/clique-fora';
 
 /** 5 colunas do Kanban do Portal. Homologação e Bloqueado são onde o
  *  cliente costuma ter ação pendente. Etapas pós-homologação (revisão,
@@ -1020,7 +1021,7 @@ function PortalFilterSheet({
   );
 
   return (
-    <div className="sheet-bg" onClick={onClose}>
+    <div className="sheet-bg" {...fecharAoClicarFora(onClose)}>
       <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Filtros do portal">
         <div className="grab" />
         <h2>Filtros e ordem</h2>
