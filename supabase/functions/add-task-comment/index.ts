@@ -16,7 +16,8 @@
 // Autor: pessoa logada no MCP; sem ela, MCP_COMMENT_AUTHOR_DEFAULT ou
 // "Time de desenvolvimento" (_shared/autor.ts).
 // O responsável da task recebe aviso no sino (comment_on_my_task), salvo se
-// for o próprio autor.
+// for o próprio autor. Quem for citado com @primeironome (pessoa interna
+// convidada) recebe aviso de menção, como no modal do app.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { autorDoComentario } from '../_shared/autor.ts';
@@ -108,5 +109,36 @@ Deno.serve(async (req) => {
     if (nErr) console.warn('[add-task-comment] aviso', nErr.message);
   }
 
-  return json(201, { ...comentario, titulo: task.titulo, visivel_cliente: visivelCliente });
+  // Menções: @primeironome de pessoa interna convidada (mesma regra do modal do app)
+  const nomesMencionados = new Set(
+    [...texto.matchAll(/@([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9]*)/g)].map((m) => m[1].toLowerCase()),
+  );
+  const mencionados: string[] = [];
+  if (nomesMencionados.size) {
+    const { data: internos, error: pErr } = await sb
+      .from('pessoas')
+      .select('id, nome')
+      .neq('role', 'cliente')
+      .not('invited_at', 'is', null);
+    if (pErr) console.warn('[add-task-comment] pessoas', pErr.message);
+    for (const p of (internos ?? []) as { id: string; nome: string | null }[]) {
+      const primeiro = (p.nome || '').split(/\s+/)[0].toLowerCase();
+      if (primeiro && nomesMencionados.has(primeiro) && p.id !== assinatura.pessoaId) mencionados.push(p.id);
+    }
+    if (mencionados.length) {
+      const { error: mErr } = await sb.from('notifications').insert(mencionados.map((rid) => ({
+        recipient_pessoa_id: rid,
+        kind: 'mention',
+        payload: {
+          author: comentario.author, task_id: taskId, titulo: task.titulo,
+          comment_id: comentario.id, preview: texto.slice(0, 200),
+        },
+        source_task_id: taskId,
+        source_comment_id: comentario.id,
+      })));
+      if (mErr) console.warn('[add-task-comment] menção', mErr.message);
+    }
+  }
+
+  return json(201, { ...comentario, titulo: task.titulo, visivel_cliente: visivelCliente, mencionados: mencionados.length });
 });
