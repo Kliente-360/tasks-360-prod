@@ -27,7 +27,7 @@ import { BulkBar, BulkBarClearButton, BulkBarSep, BulkSelect } from '@/component
 import { PageHeader } from '@/components/page-header';
 import { FilterBar, type MoreMenuItem } from '@/components/filter-bar';
 import { atrasada, fmtDate, fmtDateShort, fmtTempoEtapa, isPreTriagem, lblStatus } from '@/lib/task-utils';
-import { STATUS, SUB_LABELS, SUBS_FLAT, SUBS_FLAT_ORDER, AREA_LABEL } from '@/lib/task-constants';
+import { STATUS, SUB_LABELS, SUBS_FLAT, SUBS_FLAT_ORDER, AREA_LABEL, GRUPO_BACKLOG } from '@/lib/task-constants';
 import { CLEAR_FILTERS_EVENT } from '@/lib/events';
 import { getSharedFilters, patchSharedFilters, clearSharedFilters } from '@/lib/shared-filters';
 import type { Filters as StdFilters } from '@/lib/filters';
@@ -489,6 +489,7 @@ export function BacklogClient() {
     if (!ids.length) return;
     const updates: Record<string, unknown> = {};
     const localPatch: Partial<Task> = {};
+    let novoEsforco: number | null = null;
     if (p.pessoa) {
       updates.pessoa_id = p.pessoa === NONE ? null : p.pessoa;
       localPatch.pessoaId = p.pessoa === NONE ? '' : p.pessoa;
@@ -517,8 +518,7 @@ export function BacklogClient() {
         toast.error('Esforço inválido.');
         return;
       }
-      updates.esforco = num;
-      localPatch.esforco = num;
+      novoEsforco = num;
     }
     if (p.realizado !== '') {
       const num = Number(p.realizado);
@@ -529,12 +529,38 @@ export function BacklogClient() {
       updates.tempo_real_horas = num;
       localPatch.tempoRealHoras = num;
     }
-    if (Object.keys(updates).length === 0) return;
-    track('bulk_update', { props: { qtd: ids.length, campos: Object.keys(updates) } });
-    const { error } = await sb.from('tasks').update(updates).in('id', ids);
-    if (error) {
-      toast.error('Erro: ' + error.message);
+    // Esforço trava na primeira saída do Backlog (trigger trg_esforco_travado):
+    // o banco ignora a mudança nessas tarefas, então nem tenta nem registra histórico.
+    const porId = new Map(tasks.map((t) => [t.id, t]));
+    const esforcoLivre = (t: Task | undefined) =>
+      !!t && t.esforcoInicial == null && (GRUPO_BACKLOG.has(t.subetapa) || !(Number(t.esforco) > 0));
+    const idsEsforco = novoEsforco == null ? [] : ids.filter((id) => esforcoLivre(porId.get(id)));
+    const travadas = novoEsforco == null ? 0 : ids.length - idsEsforco.length;
+    if (Object.keys(updates).length === 0 && idsEsforco.length === 0) {
+      if (travadas) toast.error('O esforço dessas tarefas já está travado: ele não muda depois que a tarefa sai do Backlog.');
       return;
+    }
+    track('bulk_update', {
+      props: { qtd: ids.length, campos: [...Object.keys(updates), ...(idsEsforco.length ? ['esforco'] : [])] },
+    });
+    if (Object.keys(updates).length) {
+      const { error } = await sb.from('tasks').update(updates).in('id', ids);
+      if (error) {
+        toast.error('Erro: ' + error.message);
+        return;
+      }
+    }
+    if (idsEsforco.length) {
+      const { error } = await sb.from('tasks').update({ esforco: novoEsforco }).in('id', idsEsforco);
+      if (error) {
+        toast.error('Erro: ' + error.message);
+        return;
+      }
+    }
+    if (travadas) {
+      toast.error(
+        `${travadas} tarefa(s) não tiveram o esforço alterado: ele trava depois que a tarefa sai do Backlog.`,
+      );
     }
     // Histórico por tarefa: só os campos que de fato mudaram
     const CAMPOS_HIST: { js: keyof Task; field: string; db: string }[] = [
@@ -549,14 +575,15 @@ export function BacklogClient() {
     const txt = (v: unknown) => (v == null || v === '' ? null : String(v));
     const agoraIso = new Date().toISOString();
     const historico: Record<string, unknown>[] = [];
-    const porId = new Map(tasks.map((t) => [t.id, t]));
+    const esforcoOk = new Set(idsEsforco);
     for (const id of ids) {
       const antes = porId.get(id);
       if (!antes) continue;
       for (const c of CAMPOS_HIST) {
-        if (!(c.db in updates)) continue;
+        const valor = c.db === 'esforco' ? (esforcoOk.has(id) ? novoEsforco : undefined) : updates[c.db];
+        if (valor === undefined || (c.db !== 'esforco' && !(c.db in updates))) continue;
         const de = txt(antes[c.js]);
-        const para = txt(updates[c.db]);
+        const para = txt(valor);
         if (de === para) continue;
         historico.push({
           task_id: id, field: c.field, from_value: de, to_value: para,
@@ -565,7 +592,8 @@ export function BacklogClient() {
       }
     }
     if (historico.length) void sb.from('task_field_history').insert(historico);
-    patchTasks(ids, localPatch);
+    if (Object.keys(localPatch).length) patchTasks(ids, localPatch);
+    if (idsEsforco.length) patchTasks(idsEsforco, { esforco: novoEsforco as number });
     clearSelection();
   }, [bulkPending, selectedIds, sb, patchTasks, toast, clearSelection, tasks, currentPessoa]);
 
