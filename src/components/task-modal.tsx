@@ -1379,6 +1379,7 @@ function TaskModal({
           const next: Task = {
             ...editingRef.current,
             id: String(data.id),
+            numero: typeof data.numero === 'number' ? data.numero : undefined,
             criadoEm: data.criado_em ? new Date(data.criado_em).getTime() : Date.now(),
             statusEm: nowMs,
             subetapaEm: nowMs,
