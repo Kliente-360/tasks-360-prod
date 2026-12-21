@@ -633,10 +633,11 @@ export function BacklogClient() {
   }, [selectedIds, sb, removeTasks, toast, clearSelection]);
 
   const { openEdit: openEditModal, openNew } = useTaskModal();
-  const openEdit = useCallback((t: Task) => {
+  // lista = ordem exibida (celular: deslizar para a próxima tarefa no modal)
+  const openEdit = useCallback((t: Task, lista?: string[]) => {
     clearSelection();
-    openEditModal(t.id);
-  }, [openEditModal, clearSelection]);
+    openEditModal(t.id, { lista: lista ?? filtered.map((x) => x.id) });
+  }, [openEditModal, clearSelection, filtered]);
 
   if (loading) return <div className="text-muted text-sm">Carregando…</div>;
   if (error) return <div className="text-[color:var(--danger)] text-sm">Erro: {error}</div>;
@@ -1167,7 +1168,7 @@ function BacklogMobilePanel({
   setF: (next: Filters) => void;
   clientesAtivos: Cliente[];
   projetosByCliente: ReturnType<typeof useProjetosByCliente>;
-  onOpen: (t: Task) => void;
+  onOpen: (t: Task, lista?: string[]) => void;
   clearFilters: () => void;
   currentPessoaId: string | undefined;
   isAdmin: boolean;
@@ -1280,7 +1281,7 @@ function BacklogMobilePanel({
               respNome={pessoasById.get(t.pessoaId)?.nome ?? '—'}
               size="md"
               showSubetapa
-              onClick={() => onOpen(t)}
+              onClick={() => onOpen(t, displayTasks.map((x) => x.id))}
             />
           ))
         )}

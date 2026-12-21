@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/icons';
 import { LancamentoForm, MIN_NOTE, NotePopover } from '@/components/timer-button';
+import { useDeslizar } from '@/lib/use-deslizar';
 import { ImagensPendentes, juntarPendentes } from '@/components/anexos-ui';
 import { atalhoColar, imagensDoClipboard, MAX_POR_MENSAGEM, TIPOS_IMAGEM } from '@/lib/anexos';
 import {
@@ -106,6 +107,8 @@ export type TaskModalV2Props = {
   onExcluir: () => void;
   onFechar: () => void;
   onFecharForcado: () => void;
+  /** Celular: deslizar para a esquerda abre a próxima tarefa da lista de origem */
+  onProxima?: () => void;
   onSalvar: () => void;
   onPaste: (e: React.ClipboardEvent) => void;
 };
@@ -1023,6 +1026,12 @@ export function TaskModalV2(props: TaskModalV2Props) {
   const inputImagensRef = useRef<HTMLInputElement | null>(null);
 
   const nova = !editing.id;
+  // Celular: deslizar para a direita fecha, para a esquerda vai para a próxima tarefa
+  const m2Ref = useRef<HTMLDivElement | null>(null);
+  useDeslizar(m2Ref, {
+    direita: nova || saveState === 'error' ? undefined : onFechar,
+    esquerda: nova ? undefined : props.onProxima,
+  });
   const [aba, setAba] = useState<AbaV2>('detalhes');
   const [saidaPedida, setSaidaPedida] = useState<'homolog' | 'bloq' | null>(null);
   const [lembrando, setLembrando] = useState(false);
@@ -1667,7 +1676,7 @@ export function TaskModalV2(props: TaskModalV2Props) {
         addImagens(imgs);
       }}
     >
-      <div className={cn('m2', nova && 'm2-nova')} role="dialog" aria-label={nova ? 'Nova tarefa' : 'Editar tarefa'} data-aba={aba}>
+      <div ref={m2Ref} className={cn('m2', nova && 'm2-nova')} role="dialog" aria-label={nova ? 'Nova tarefa' : 'Editar tarefa'} data-aba={aba}>
         {cabecalho}
         {etiquetas}
         {barraMob}

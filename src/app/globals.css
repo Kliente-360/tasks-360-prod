@@ -4038,6 +4038,21 @@ button.m2-vis-tag { cursor: pointer; }
 .notif-resumo-dispensar { flex: none; padding: 0 14px; border: 0; border-left: 1px solid var(--line); background: transparent;
   font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer; }
 .notif-resumo-dispensar:hover { color: var(--ink); background: var(--surface-3); }
+.notif-resumo-dispensar-x { display: none; }
+/* Celular: cartão abaixo da barra de status (PWA iOS), ocupa a largura,
+   textos em até 2 linhas e "Dispensar" vira um X estreito */
+@media (max-width: 639px) {
+  .notif-resumo-fundo { padding: calc(env(safe-area-inset-top, 0px) + 12px) 10px calc(env(safe-area-inset-bottom, 0px) + 12px); align-items: flex-start; }
+  .notif-resumo { width: 100%; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px); }
+  .notif-resumo .truncate { overflow: hidden; white-space: normal; text-overflow: clip;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .notif-resumo .notif-tit-linha { align-items: flex-start; }
+  .notif-resumo .notif-tit-linha > span:first-child { margin-top: 8px; }
+  .notif-resumo-dispensar { padding: 0 12px; }
+  .notif-resumo-dispensar-txt { display: none; }
+  .notif-resumo-dispensar-x { display: inline-flex; }
+  .notif-resumo-rodape > .btn { flex: 1; justify-content: center; }
+}
 /* O texto cortado (truncate) vira área rolável invisível; com a regra geral
    de overscroll dos modais, a roda parava sobre ele. Só a lista segura a rolagem */
 .fixed.inset-0 .notif-resumo * { overscroll-behavior: auto; }

@@ -120,7 +120,8 @@ type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'off';
 // Tipo do contexto
 // ============================================================
 type TaskModalContextValue = {
-  openEdit: (taskId: string) => void;
+  /** `lista`: ordem da tela de origem · no celular, deslizar para a esquerda abre a próxima */
+  openEdit: (taskId: string, opts?: { lista?: string[] }) => void;
   /** Abre a criação; `preset` pré-preenche (ex.: duplicar tarefa). */
   openNew: (preset?: Partial<Task>) => void;
   close: () => void;
@@ -383,6 +384,9 @@ export function TaskModalProvider({ children }: { children: React.ReactNode }) {
   // Muda a cada abertura da criação: remonta o modal (duplicar de dentro de
   // uma tarefa aberta troca o conteúdo na hora)
   const [novaSeq, setNovaSeq] = useState(0);
+  // Navegação por gesto (celular): lista da tela de origem e remontagem a cada troca
+  const [lista, setLista] = useState<string[] | null>(null);
+  const [navSeq, setNavSeq] = useState(0);
   const tasksById = useTasksById();
   // Cliente externo usa só o modal do portal; o modal da tarefa é do time
   const { viewerRole } = useData();
@@ -410,8 +414,9 @@ export function TaskModalProvider({ children }: { children: React.ReactNode }) {
   );
 
   const openEdit = useCallback(
-    (taskId: string) => {
+    (taskId: string, opts?: { lista?: string[] }) => {
       track('task_open', { task_id: taskId });
+      setLista(opts?.lista ?? null);
       setIsNew(false);
       setOpenTaskId(taskId);
       syncUrlTaskParam(taskId);
@@ -429,8 +434,25 @@ export function TaskModalProvider({ children }: { children: React.ReactNode }) {
   const close = useCallback(() => {
     setOpenTaskId(null);
     setIsNew(false);
+    setLista(null);
     syncUrlTaskParam(null);
   }, [syncUrlTaskParam]);
+
+  // Próxima tarefa da lista de origem (pula as que saíram do store)
+  const proximaId = useMemo(() => {
+    if (!lista || !openTaskId || isNew) return null;
+    const i = lista.indexOf(openTaskId);
+    if (i < 0) return null;
+    for (let j = i + 1; j < lista.length; j++) if (tasksById.has(lista[j])) return lista[j];
+    return null;
+  }, [lista, openTaskId, isNew, tasksById]);
+  const irProxima = useCallback(() => {
+    if (!proximaId) return;
+    track('task_swipe_proxima', { task_id: proximaId });
+    setNavSeq((n) => n + 1);
+    setOpenTaskId(proximaId);
+    syncUrlTaskParam(proximaId);
+  }, [proximaId, syncUrlTaskParam]);
 
   // Telemetria · quanto tempo a tarefa ficou aberta (ao fechar ou trocar)
   useEffect(() => {
@@ -480,10 +502,11 @@ export function TaskModalProvider({ children }: { children: React.ReactNode }) {
       {openTaskId !== null && !ehCliente && (
         isNew || tasksById.has(openTaskId) ? (
           <TaskModal
-            key={isNew ? `nova-${novaSeq}` : "tarefa"}
+            key={isNew ? `nova-${novaSeq}` : `tarefa-${navSeq}`}
             taskId={isNew ? null : openTaskId}
             preset={isNew ? preset : null}
             onClose={close}
+            onProxima={proximaId ? irProxima : undefined}
           />
         ) : (
           <CarregandoTarefa taskId={openTaskId} onFalha={close} />
@@ -535,10 +558,13 @@ function TaskModal({
   taskId,
   preset,
   onClose,
+  onProxima,
 }: {
   taskId: string | null;
   preset?: Partial<Task> | null;
   onClose: () => void;
+  /** Próxima tarefa da lista de origem (gesto no celular); ausente = última */
+  onProxima?: () => void;
 }) {
   const {
     clientes,
@@ -1528,6 +1554,27 @@ function TaskModal({
     onClose();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing.id, autosaveNow, onClose]);
+
+  // ============ Próxima tarefa (deslizar no celular) ============
+  // Salva pendências como o fechar; se o salvamento falhar, fica nesta tarefa
+  const irProxima = useCallback(async () => {
+    if (!onProxima) return;
+    if (autosaveTimer.current) {
+      clearTimeout(autosaveTimer.current);
+      autosaveTimer.current = null;
+    }
+    if (saveStateRef.current === 'error') return;
+    if (saveStateRef.current === 'dirty' && editing.id) {
+      try {
+        const res = await autosaveNow();
+        if (res && 'ok' in res && !res.ok) return;
+      } catch {
+        return;
+      }
+    }
+    onProxima();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing.id, autosaveNow, onProxima]);
 
   // ============ Duplicar ============
   // Salva pendências da tarefa atual e abre a criação com os mesmos dados
@@ -2727,6 +2774,7 @@ function TaskModal({
       onExcluir={deleteTask}
       onFechar={() => close()}
       onFecharForcado={() => close({ force: true })}
+      onProxima={onProxima ? irProxima : undefined}
       onSalvar={saveManual}
       onPaste={onModalPaste}
     />

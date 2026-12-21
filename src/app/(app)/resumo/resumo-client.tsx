@@ -212,7 +212,7 @@ export function ResumoClient() {
             {p0p1Atrasadas.map((t) => (
               <button
                 key={t.id}
-                onClick={() => openEdit(t.id)}
+                onClick={() => openEdit(t.id, { lista: p0p1Atrasadas.map((x) => x.id) })}
                 className="w-full text-left flex items-start gap-2 px-3 py-2.5 hover:bg-[var(--surface-3)] transition-colors"
               >
                 <div className="min-w-0 flex-1">

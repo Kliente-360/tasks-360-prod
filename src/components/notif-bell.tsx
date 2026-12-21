@@ -579,7 +579,7 @@ function NotifRow({ n, onClick }: { n: Notif; onClick: () => void }) {
           <NotifKindIcon kind={n.kind} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
+          <div className="notif-tit-linha flex items-center gap-1.5">
             <span
               className="shrink-0 w-1.5 h-1.5 rounded-full"
               style={{ background: n.read_at ? 'transparent' : 'var(--brand)' }}
@@ -622,7 +622,7 @@ export function ResumoNotificacoes({
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-[55] flex items-start justify-center modal-bg p-4 pt-[12dvh]"
+      className="notif-resumo-fundo fixed inset-0 z-[55] flex items-start justify-center modal-bg p-4 pt-[12dvh]"
       {...fecharAoClicarFora(onFechar)}
     >
       <div className="notif-resumo bg-elev border border-line rounded-xl shadow-xl w-[680px] max-w-full max-h-[75dvh] flex flex-col overflow-hidden" role="dialog" aria-label="Notificações não lidas">
@@ -648,8 +648,10 @@ export function ResumoNotificacoes({
                 className="notif-resumo-dispensar"
                 onClick={() => onDispensar(n)}
                 title="Dispensar: marca como lida e não volta a aparecer aqui"
+                aria-label="Dispensar"
               >
-                Dispensar
+                <span className="notif-resumo-dispensar-txt">Dispensar</span>
+                <span className="notif-resumo-dispensar-x" aria-hidden><Icon name="x" size={16} /></span>
               </button>
             </div>
           ))}
@@ -659,7 +661,7 @@ export function ResumoNotificacoes({
             </button>
           )}
         </div>
-        <div className="px-4 py-3 border-t border-line flex items-center justify-end gap-2">
+        <div className="notif-resumo-rodape px-4 py-3 border-t border-line flex items-center justify-end gap-2">
           <button type="button" className="btn" onClick={onFechar}>Ver depois</button>
           <button type="button" className="btn btn-primary" onClick={onDispensarTodas}>Dispensar todas</button>
         </div>
