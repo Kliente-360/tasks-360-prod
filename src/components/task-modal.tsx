@@ -2530,7 +2530,11 @@ function TaskModal({
   const aplicarTransicao = useCallback(
     async (
       patch: Partial<Task>,
-      opts?: { mensagem?: { body: string; visivel: boolean }; motivoBloqueio?: string },
+      opts?: {
+        mensagem?: { body: string; visivel: boolean };
+        motivoBloqueio?: string;
+        evento?: { nome: string; props?: Record<string, unknown> };
+      },
     ): Promise<boolean> => {
       const antes = editingRef.current;
       const next = { ...antes, ...patch };
@@ -2562,7 +2566,8 @@ function TaskModal({
       }
       setSaveState(clienteWebhookEnabled ? 'off' : 'saved');
       markUserEditedTask(next.id);
-      track('modal_transicao', { task_id: next.id, props: { para: next.subetapa, com_mensagem: !!opts?.mensagem } });
+      if (opts?.evento) track(opts.evento.nome, { task_id: next.id, props: opts.evento.props });
+      else track('modal_transicao', { task_id: next.id, props: { para: next.subetapa, com_mensagem: !!opts?.mensagem } });
       if (opts?.mensagem) {
         const nowIso = new Date().toISOString();
         const { data: c, error } = await sb
@@ -2578,7 +2583,7 @@ function TaskModal({
           })
           .select('*')
           .single();
-        if (error) toast.error('A etapa mudou, mas a mensagem não foi gravada: ' + error.message);
+        if (error) toast.error('A alteração foi salva, mas a mensagem não foi gravada: ' + error.message);
         else if (c) setComments((cur) => [...cur, c as Comment]);
       }
       return true;

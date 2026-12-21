@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { Icon } from '@/components/icons';
-import { LancamentoForm, NotePopover } from '@/components/timer-button';
+import { LancamentoForm, MIN_NOTE, NotePopover } from '@/components/timer-button';
 import { ImagensPendentes, juntarPendentes } from '@/components/anexos-ui';
 import { atalhoColar, imagensDoClipboard, MAX_POR_MENSAGEM, TIPOS_IMAGEM } from '@/lib/anexos';
 import {
@@ -87,7 +87,12 @@ export type TaskModalV2Props = {
 
   onTransicao: (
     patch: Partial<Task>,
-    opts?: { mensagem?: { body: string; visivel: boolean }; motivoBloqueio?: string },
+    opts?: {
+      mensagem?: { body: string; visivel: boolean };
+      motivoBloqueio?: string;
+      /** Evento de telemetria no lugar do padrão modal_transicao */
+      evento?: { nome: string; props?: Record<string, unknown> };
+    },
   ) => Promise<boolean>;
   onLembrar: () => Promise<void>;
   /** Checa antes de abrir o formulário se a tarefa pode ir para a etapa
@@ -347,17 +352,35 @@ export function ChipLista<T extends string>({
   );
 }
 
-export function ChipPrazo({ prazo, vencido, onChange }: { prazo: string; vencido: boolean; onChange: (v: string) => void }) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
+/**
+ * Prazo (dez/2026): definir o primeiro prazo é direto (seletor de data);
+ * mudar um prazo que já existe abre o popover "Alterar prazo", que exige
+ * um texto explicando a mudança. O texto vira comentário interno [prazo].
+ */
+export function ChipPrazo({
+  prazo, vencido, onChange, onMudar,
+}: {
+  prazo: string;
+  vencido: boolean;
+  onChange: (v: string) => void;
+  onMudar: (novo: string, motivo: string) => Promise<boolean>;
+}) {
+  if (prazo) {
+    return (
+      <MudarPrazo prazo={prazo} onMudar={onMudar} className={cn('m2-chip', vencido && 'danger')} title="Alterar prazo">
+        <Icon name="calendar" size={12} />
+        {ddmmaa(prazo)}
+      </MudarPrazo>
+    );
+  }
   return (
-    <label className={cn('m2-chip relative', !prazo && 'vazio', vencido && 'danger')}>
+    <label className="m2-chip relative vazio">
       <Icon name="calendar" size={12} />
-      {prazo ? ddmmaa(prazo) : 'Prazo'}
+      Prazo
       <input
-        ref={inputRef}
         type="date"
         className="m2-date-oculto"
-        value={prazo || ''}
+        value=""
         onChange={(e) => onChange(e.target.value)}
         onClick={(e) => {
           const el = e.currentTarget;
@@ -368,6 +391,120 @@ export function ChipPrazo({ prazo, vencido, onChange }: { prazo: string; vencido
         aria-label="Prazo"
       />
     </label>
+  );
+}
+
+/** Botão que abre o popover "Alterar prazo" (chip do cabeçalho e faixa de prazo vencido). */
+function MudarPrazo({
+  prazo, minimo, onMudar, className, title, children,
+}: {
+  prazo: string;
+  minimo?: string;
+  onMudar: (novo: string, motivo: string) => Promise<boolean>;
+  className: string;
+  title?: string;
+  children: React.ReactNode;
+}) {
+  const p = usePop();
+  return (
+    <>
+      <button ref={p.ref} type="button" className={className} onClick={p.toggle} title={title} aria-haspopup="dialog">
+        {children}
+      </button>
+      <Pop anchor={p.ref} open={p.open} onClose={p.close} width={340}>
+        <PrazoForm
+          atual={prazo}
+          minimo={minimo}
+          onCancel={p.close}
+          onConfirm={async (novo, motivo) => {
+            if (await onMudar(novo, motivo)) p.close();
+          }}
+        />
+      </Pop>
+    </>
+  );
+}
+
+const MAX_MOTIVO_PRAZO = 500;
+
+/** Texto do comentário interno gravado quando o prazo muda. */
+export function comentarioPrazo(de: string, para: string, motivo: string): string {
+  return `[prazo] ${de ? ddmmaa(de) : 'sem prazo'} → ${para ? ddmmaa(para) : 'sem prazo'}: ${motivo}`;
+}
+
+function PrazoForm({
+  atual, minimo, onCancel, onConfirm,
+}: {
+  atual: string;
+  minimo?: string;
+  onCancel: () => void;
+  onConfirm: (novo: string, motivo: string) => Promise<void>;
+}) {
+  const [data, setData] = useState(atual);
+  const [motivo, setMotivo] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const mudou = data !== atual;
+  const antesDoMinimo = !!minimo && !!data && data < minimo;
+  const podeSalvar = mudou && !antesDoMinimo && motivo.trim().length >= MIN_NOTE && !enviando;
+
+  async function salvar() {
+    if (!podeSalvar) return;
+    setEnviando(true);
+    try {
+      await onConfirm(data, motivo.trim());
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <div className="lanc-form" role="dialog" aria-label="Alterar prazo">
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-line">
+        <div className="w-2 h-2 rounded-full bg-[color:var(--warn)] shrink-0" />
+        <span className="text-sm font-medium">Alterar prazo</span>
+        <span className="ml-auto text-xs text-muted">atual: {ddmmaa(atual)}</span>
+      </div>
+      <div className="p-3 flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <label className="text-xs text-muted w-14 shrink-0" htmlFor="m2-novo-prazo">Novo</label>
+          <input
+            id="m2-novo-prazo"
+            type="date"
+            className="inp text-sm flex-1"
+            value={data}
+            min={minimo}
+            onChange={(e) => setData(e.target.value)}
+          />
+        </div>
+        <div>
+          <textarea
+            className="inp w-full resize-none text-sm"
+            style={{ height: '72px' }}
+            placeholder="Por que o prazo mudou?"
+            maxLength={MAX_MOTIVO_PRAZO}
+            value={motivo}
+            autoFocus
+            onChange={(e) => setMotivo(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); salvar(); }
+            }}
+            aria-label="Motivo da mudança de prazo"
+          />
+          <div className="flex justify-between text-xs mt-0.5 text-muted">
+            <span>Vira comentário interno (o cliente não vê)</span>
+            <span className={cn('tabular-nums', motivo.length >= MAX_MOTIVO_PRAZO && 'text-[color:var(--danger)]')}>
+              {motivo.length}/{MAX_MOTIVO_PRAZO}
+            </span>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn text-xs" onClick={onCancel}>Cancelar</button>
+          <button type="button" className="btn btn-primary text-xs" disabled={!podeSalvar} onClick={salvar}>
+            {enviando ? 'Salvando…' : 'Salvar prazo'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -859,7 +996,6 @@ export function TaskModalV2(props: TaskModalV2Props) {
   const [aba, setAba] = useState<AbaV2>('detalhes');
   const [saidaPedida, setSaidaPedida] = useState<'homolog' | 'bloq' | null>(null);
   const [lembrando, setLembrando] = useState(false);
-  const novoPrazoRef = useRef<HTMLInputElement | null>(null);
 
   const cliente = editing.clienteId ? clientesById.get(editing.clienteId) : undefined;
   // Cliente interno (Kliente 360): processo curto e menos campos
@@ -873,6 +1009,15 @@ export function TaskModalV2(props: TaskModalV2Props) {
   const concluida = editing.subetapa === 'concluido';
   const vencido = !!editing.prazo && editing.prazo < hoje && !concluida;
   const emDev = EM_DESENVOLVIMENTO.has(editing.subetapa);
+  // Mudar um prazo existente exige motivo: salva na hora e grava comentário interno [prazo]
+  const mudarPrazo = (novo: string, motivo: string) =>
+    onTransicao(
+      { prazo: novo },
+      {
+        mensagem: { body: comentarioPrazo(editing.prazo, novo, motivo), visivel: false },
+        evento: { nome: 'prazo_alterado', props: { de: editing.prazo || null, para: novo || null } },
+      },
+    );
   const mostraSaida = !nova && !interna && (emDev || saidaPedida !== null) && editing.subetapa !== 'bloqueado';
   const checklistFeitos = editing.checklist.filter((i) => i.done).length;
 
@@ -997,7 +1142,7 @@ export function TaskModalV2(props: TaskModalV2Props) {
         icone={editing.prioridade ? <span className="m2-dot" /> : undefined}
         largura={170}
       />
-      <ChipPrazo prazo={editing.prazo} vencido={vencido} onChange={(v) => set('prazo', v)} />
+      <ChipPrazo prazo={editing.prazo} vencido={vencido} onChange={(v) => set('prazo', v)} onMudar={mudarPrazo} />
       {!interna && <ChipClassificacao editing={editing} set={set} />}
       {editing.bloqueadaPorTasks.map((id) => {
         const dep = tasksById.get(id);
@@ -1193,24 +1338,9 @@ export function TaskModalV2(props: TaskModalV2Props) {
           <div className="grow">
             <div className="bt">Prazo vencido em {ddmmaa(editing.prazo)}</div>
           </div>
-          <label className="m2-btn relative">
+          <MudarPrazo prazo={editing.prazo} minimo={hoje} onMudar={mudarPrazo} className="m2-btn">
             Novo prazo
-            <input
-              ref={novoPrazoRef}
-              type="date"
-              className="m2-date-oculto"
-              min={hoje}
-              value={editing.prazo}
-              onChange={(e) => set('prazo', e.target.value)}
-              onClick={(e) => {
-                const el = e.currentTarget;
-                if (typeof el.showPicker === 'function') {
-                  try { el.showPicker(); } catch { /* sem suporte */ }
-                }
-              }}
-              aria-label="Novo prazo"
-            />
-          </label>
+          </MudarPrazo>
         </div>
       )}
       {!nova && faltam.length > 0 && editing.subetapa !== 'bloqueado' && (

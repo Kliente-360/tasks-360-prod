@@ -27,7 +27,7 @@ import { STATUS, SUB_LABELS } from '@/lib/task-constants';
 import { sumTimeEntriesHours, validateSubetapaAdvance } from '@/lib/task-utils';
 import { useTaskModal } from '@/components/task-modal';
 import { NumeroTarefa } from '@/components/numero-tarefa';
-import { ChipLista, ChipPrazo, Passos, PRIORIDADES, Saida } from '@/components/task-modal-v2';
+import { ChipLista, ChipPrazo, comentarioPrazo, Passos, PRIORIDADES, Saida } from '@/components/task-modal-v2';
 import { aplicarTransicaoEtapa, type OpcoesTransicao } from '@/lib/transicao-etapa';
 import type { Task } from '@/lib/types';
 import { ANEXO_COLS, atalhoColar, enviarImagem, imagensDoClipboard, urlsDosAnexos, type Anexo } from '@/lib/anexos';
@@ -374,10 +374,10 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
   // editáveis nos chips do topo; a etapa anda pela faixa Próximo passo
   const [salvandoCampo, setSalvandoCampo] = useState<string | null>(null);
   const editarCampo = useCallback(
-    async (campo: 'prioridade' | 'prazo', valor: string) => {
-      if (!task || ehCliente) return;
+    async (campo: 'prioridade' | 'prazo', valor: string, motivo?: string): Promise<boolean> => {
+      if (!task || ehCliente) return false;
       const de = (task[campo] as string | null | undefined) || '';
-      if (valor === de) return;
+      if (valor === de) return true;
       const agora = new Date();
       const iso = agora.toISOString();
       const patchDb: Record<string, unknown> = {};
@@ -397,14 +397,29 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
       if (error) {
         patchTask(task.id, antes);
         toast.error('Não foi possível salvar: ' + error.message);
-        return;
+        return false;
       }
       const autor = currentPessoa?.id ?? null;
       const linhas: { task_id: string; field: string; from_value: string | null; to_value: string | null; actor_pessoa_id: string | null; actor_source: string; occurred_at: string }[] = [{ task_id: task.id, field: campo, from_value: de || null, to_value: valor || null, actor_pessoa_id: autor, actor_source: 'app', occurred_at: iso }];
       void sb.from('task_field_history').insert(linhas);
       track('task_update', { task_id: task.id, props: { campos: [campo], origem: 'portal' } });
+      // Mudança de prazo com motivo: comentário interno [prazo] (o cliente não vê)
+      if (motivo) {
+        const { error: errC } = await sb.from('task_comments').insert({
+          task_id: task.id,
+          body: comentarioPrazo(de, valor, motivo),
+          author: currentPessoa?.nome ?? 'app',
+          author_pessoa_id: autor,
+          visivel_cliente: false,
+          from_cliente: false,
+          posted_em: iso,
+        });
+        if (errC) toast.error('O prazo mudou, mas o motivo não foi gravado: ' + errC.message);
+        track('prazo_alterado', { task_id: task.id, props: { de: de || null, para: valor || null, origem: 'portal' } });
+      }
+      return true;
     },
-    [task, ehCliente, sb, patchTask, toast, currentPessoa?.id],
+    [task, ehCliente, sb, patchTask, toast, currentPessoa?.id, currentPessoa?.nome],
   );
   const [horasDb, setHorasDb] = useState(0);
   const taskIdHoras = task?.id;
@@ -805,7 +820,12 @@ export function PortalTaskModal({ task, nomeResponsavel, clienteNome, onClose }:
                   </span>
                 )
               ) : (
-                <ChipPrazo prazo={task.prazo} vencido={atrasada} onChange={(v) => void editarCampo('prazo', v)} />
+                <ChipPrazo
+                  prazo={task.prazo}
+                  vencido={atrasada}
+                  onChange={(v) => void editarCampo('prazo', v)}
+                  onMudar={(v, motivo) => editarCampo('prazo', v, motivo)}
+                />
               )}
               {/* Celular: pedir prioridade fica junto das pills, no topo (só cliente) */}
               {ehCliente && <button
