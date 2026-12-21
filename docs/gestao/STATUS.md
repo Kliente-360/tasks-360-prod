@@ -375,10 +375,15 @@ Tags · Tipo de trabalho · Dependências UI · Templates de projeto · WhatsApp
 → apagar os branches antigos `claude/project-setup-roadmap-UVT4T` e `claude/project-status-review-hHoby`
 → decidir a rotina de limpeza de anexos (cron com URL placeholder; corrigir apagaria evidências do cliente 30 dias após a entrega): desligar de vez ou corrigir com prazo maior
 
-**Notificações do sistema (Web Push) · código em produção v1.03.350 (21/12/2026) · setup pendente**
+**Notificações do sistema (Web Push) · em produção desde v1.03.351 (21/12/2026) · setup feito e testado**
 → tudo que vai para o sino vira notificação do sistema (Chrome/Edge desktop, PWA desktop, Android; iPhone só com o app na tela de início), inclusive com o app aberto. Cada pessoa ativa no sino ("Ativar"), por aparelho; "desligar" no rodapé do sino
 → peças: `src/lib/web-push.ts` · `src/lib/notif-texto.ts` (texto compartilhado sino/SW) · `src/app/sw.ts` (push + clique abre a tarefa) · edge function `send-push` · migration `2026-12-21_web_push.sql` (push_subscriptions, RPCs, trigger pg_net, trava `push_enviado_em`)
 → **setup**: `./scripts/setup-web-push.sh mailto:…` (chaves VAPID + deploy) e rodar a migration no SQL Editor. Até lá o botão "Ativar" não aparece. Pausar: `supabase secrets set PUSH_PAUSADO=1`
+
+**Entregas de dez/2026 (21/12 · v1.03.348 → v1.03.355)**
+→ Prazo: mudar um prazo existente pede motivo (popover "Alterar prazo", vira comentário interno `[prazo] de → para: motivo`); sem prazo, "Definir prazo" grava só ao confirmar; no celular o popover é um cartão centralizado
+→ Celular: raiz leva o time ao Backlog (não ao Meu foco) · modal da tarefa com gesto (direita fecha, esquerda abre a próxima da lista de origem) · resumo das notificações encaixado
+→ Deploy: não empurrar o mesmo commit para `main` e para outra branch · o evento da branch chega depois, o ignoreCommand cancela e o build da `main` não roda
 
 **Ideia registrada** (não iniciada): página `/perfil` + calendário de férias + aprovação via task. Escopo em `~/.claude/plans/nested-churning-octopus.md`
 
