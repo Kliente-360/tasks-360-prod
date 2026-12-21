@@ -4042,8 +4042,19 @@ button.m2-vis-tag { cursor: pointer; }
 /* Celular: cartão abaixo da barra de status (PWA iOS), ocupa a largura,
    textos em até 2 linhas e "Dispensar" vira um X estreito */
 @media (max-width: 639px) {
-  .notif-resumo-fundo { padding: calc(env(safe-area-inset-top, 0px) + 12px) 10px calc(env(safe-area-inset-bottom, 0px) + 12px); align-items: flex-start; }
-  .notif-resumo { width: 100%; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px); }
+  /* Vence a regra geral .modal-bg.p-4 (padding 12px !important): cartão
+     centralizado, livre da barra de status + faixa borrada do iOS 26 (~24pt)
+     e da barra de gestos embaixo */
+  .modal-bg.notif-resumo-fundo {
+    padding: calc(env(safe-area-inset-top, 0px) + 28px) 14px calc(env(safe-area-inset-bottom, 0px) + 20px) !important;
+    align-items: center !important;
+  }
+  .notif-resumo { width: 100%; max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 48px) !important; }
+  /* ~5 notificações visíveis, o resto rola */
+  .notif-resumo .notif-resumo-lista { max-height: min(60dvh, 520px); flex: 0 1 auto; }
+  .notif-resumo .notif-resumo-linha > div > button { padding-top: 9px; padding-bottom: 9px; }
+  /* Trecho do comentário em 1 linha (o título segue com até 2) */
+  .notif-resumo .notif-resumo-linha .text-xs.truncate { -webkit-line-clamp: 1; }
   .notif-resumo .truncate { overflow: hidden; white-space: normal; text-overflow: clip;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .notif-resumo .notif-tit-linha { align-items: flex-start; }
