@@ -4,7 +4,7 @@
  * faz gating por role:
  *   - cliente externo: só pode acessar /portal/** (e públicas)
  *   - staff (admin/interno): qualquer rota interna
- *   - rota raiz "/" redireciona por role (cliente→/portal, staff→/foco)
+ *   - rota raiz "/" redireciona por role (cliente→/portal, staff→/foco; no celular staff→/backlog)
  */
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -86,7 +86,10 @@ export async function middleware(request: NextRequest) {
     // "/" → redireciona por role
     if (pathname === '/') {
       const url = request.nextUrl.clone();
-      url.pathname = role === 'cliente' ? '/portal' : '/foco';
+      // Celular não tem o Meu foco (só Resumo · Backlog · Portal): time vai
+      // para o Backlog. Ex.: clique na notificação do sistema com o app fechado
+      const celular = /Mobi|Android|iPhone|iPad|iPod/i.test(request.headers.get('user-agent') ?? '');
+      url.pathname = role === 'cliente' ? '/portal' : celular ? '/backlog' : '/foco';
       return NextResponse.redirect(url);
     }
 
