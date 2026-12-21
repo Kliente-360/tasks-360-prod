@@ -405,28 +405,23 @@ export function ChipPrazo({
       </MudarPrazo>
     );
   }
+  // Sem prazo: o popover só grava ao confirmar (o seletor nativo, no iPhone,
+  // preenchia hoje ao abrir e o autosave gravava antes da escolha)
   return (
-    <label className="m2-chip relative vazio">
+    <MudarPrazo
+      prazo=""
+      onMudar={async (novo) => { onChange(novo); return true; }}
+      className="m2-chip vazio"
+      title="Definir prazo"
+    >
       <Icon name="calendar" size={12} />
       Prazo
-      <input
-        type="date"
-        className="m2-date-oculto"
-        value=""
-        onChange={(e) => onChange(e.target.value)}
-        onClick={(e) => {
-          const el = e.currentTarget;
-          if (typeof el.showPicker === 'function') {
-            try { el.showPicker(); } catch { /* sem suporte */ }
-          }
-        }}
-        aria-label="Prazo"
-      />
-    </label>
+    </MudarPrazo>
   );
 }
 
-/** Botão que abre o popover "Alterar prazo" (chip do cabeçalho e faixa de prazo vencido). */
+/** Botão que abre o popover de prazo (chip do cabeçalho e faixa de prazo vencido).
+ *  prazo vazio = "Definir prazo" (sem motivo); com prazo = "Alterar prazo" (motivo obrigatório). */
 function MudarPrazo({
   prazo, minimo, onMudar, className, title, children,
 }: {
@@ -475,9 +470,12 @@ function PrazoForm({
   const [data, setData] = useState(atual);
   const [motivo, setMotivo] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const definir = !atual;
   const mudou = data !== atual;
   const antesDoMinimo = !!minimo && !!data && data < minimo;
-  const podeSalvar = mudou && !antesDoMinimo && motivo.trim().length >= MIN_NOTE && !enviando;
+  const podeSalvar = definir
+    ? !!data && !enviando
+    : mudou && !antesDoMinimo && motivo.trim().length >= MIN_NOTE && !enviando;
 
   async function salvar() {
     if (!podeSalvar) return;
@@ -490,15 +488,15 @@ function PrazoForm({
   }
 
   return (
-    <div className="lanc-form" role="dialog" aria-label="Alterar prazo">
+    <div className="lanc-form" role="dialog" aria-label={definir ? 'Definir prazo' : 'Alterar prazo'}>
       <div className="flex items-center gap-2 px-3 py-2 border-b border-line">
         <div className="w-2 h-2 rounded-full bg-[color:var(--warn)] shrink-0" />
-        <span className="text-sm font-medium">Alterar prazo</span>
-        <span className="ml-auto text-xs text-muted">atual: {ddmmaa(atual)}</span>
+        <span className="text-sm font-medium">{definir ? 'Definir prazo' : 'Alterar prazo'}</span>
+        {!definir && <span className="ml-auto text-xs text-muted">atual: {ddmmaa(atual)}</span>}
       </div>
       <div className="p-3 flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <label className="text-xs text-muted w-14 shrink-0" htmlFor="m2-novo-prazo">Novo</label>
+          <label className="text-xs text-muted w-14 shrink-0" htmlFor="m2-novo-prazo">{definir ? 'Data' : 'Novo'}</label>
           <input
             id="m2-novo-prazo"
             type="date"
@@ -508,7 +506,7 @@ function PrazoForm({
             onChange={(e) => setData(e.target.value)}
           />
         </div>
-        <div>
+        {!definir && <div>
           <textarea
             className="inp w-full resize-none text-sm"
             style={{ height: '72px' }}
@@ -528,11 +526,11 @@ function PrazoForm({
               {motivo.length}/{MAX_MOTIVO_PRAZO}
             </span>
           </div>
-        </div>
+        </div>}
         <div className="flex justify-end gap-2">
           <button type="button" className="btn text-xs" onClick={onCancel}>Cancelar</button>
           <button type="button" className="btn btn-primary text-xs" disabled={!podeSalvar} onClick={salvar}>
-            {enviando ? 'Salvando…' : 'Salvar prazo'}
+            {enviando ? 'Salvando…' : definir ? 'Definir prazo' : 'Salvar prazo'}
           </button>
         </div>
       </div>
