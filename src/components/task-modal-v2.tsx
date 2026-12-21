@@ -183,7 +183,7 @@ const iniciais = (nome: string) =>
 // Popover ancorado (portal no body · não é cortado pelo modal)
 // ============================================================
 export function Pop({
-  anchor, open, onClose, width = 240, align = 'left', up = false, children,
+  anchor, open, onClose, width = 240, align = 'left', up = false, centroNoCelular = false, children,
 }: {
   anchor: React.RefObject<HTMLElement | null>;
   open: boolean;
@@ -191,16 +191,45 @@ export function Pop({
   width?: number;
   align?: 'left' | 'right';
   up?: boolean;
+  /** Celular (<640px): cartão centralizado na área visível (acima do teclado), com fundo escurecido */
+  centroNoCelular?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<React.CSSProperties | null>(null);
+  const [centrado, setCentrado] = useState(false);
 
   useLayoutEffect(() => {
     if (!open || !anchor.current) {
       setPos(null);
+      setCentrado(false);
       return;
     }
+    if (centroNoCelular && window.innerWidth < 640) {
+      // Centraliza no viewport visível e reposiciona quando o teclado abre/fecha
+      const vv = window.visualViewport;
+      const centrar = () => {
+        const altura = vv?.height ?? window.innerHeight;
+        const topo = vv?.offsetTop ?? 0;
+        const w = Math.min(width + 40, window.innerWidth - 32);
+        setPos({
+          left: (window.innerWidth - w) / 2,
+          width: w,
+          top: topo + altura / 2,
+          transform: 'translateY(-50%)',
+          maxHeight: altura - 24,
+        });
+      };
+      setCentrado(true);
+      centrar();
+      vv?.addEventListener('resize', centrar);
+      vv?.addEventListener('scroll', centrar);
+      return () => {
+        vv?.removeEventListener('resize', centrar);
+        vv?.removeEventListener('scroll', centrar);
+      };
+    }
+    setCentrado(false);
     const r = anchor.current.getBoundingClientRect();
     const w = Math.min(width, window.innerWidth - 16);
     let left = align === 'right' ? r.right - w : r.left;
@@ -210,7 +239,7 @@ export function Pop({
     } else {
       setPos({ left, width: w, top: r.bottom + 6, maxHeight: window.innerHeight - r.bottom - 16 });
     }
-  }, [open, anchor, width, align, up]);
+  }, [open, anchor, width, align, up, centroNoCelular]);
 
   useEffect(() => {
     if (!open) return;
@@ -234,9 +263,12 @@ export function Pop({
 
   if (!open || !pos) return null;
   return createPortal(
-    <div ref={ref} className="m2-pop" style={pos} role="menu">
-      {children}
-    </div>,
+    <>
+      {centrado && <div className="m2-pop-fundo" aria-hidden />}
+      <div ref={ref} className="m2-pop" style={pos} role="menu">
+        {children}
+      </div>
+    </>,
     document.body,
   );
 }
@@ -411,7 +443,7 @@ function MudarPrazo({
       <button ref={p.ref} type="button" className={className} onClick={p.toggle} title={title} aria-haspopup="dialog">
         {children}
       </button>
-      <Pop anchor={p.ref} open={p.open} onClose={p.close} width={340}>
+      <Pop anchor={p.ref} open={p.open} onClose={p.close} width={340} centroNoCelular>
         <PrazoForm
           atual={prazo}
           minimo={minimo}

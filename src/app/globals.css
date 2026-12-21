@@ -3948,6 +3948,7 @@ button.m2-vis-tag { cursor: pointer; }
 
 /* Lançamento de horas (formulário único · topo, Timesheet e modal) */
 .m2-pop .lanc-form { margin: -5px; }
+.m2-pop-fundo { position: fixed; inset: 0; z-index: 79; background: rgba(16,19,22,.32); }
 .lanc-atalhos { display: flex; gap: 4px; flex-wrap: wrap; }
 .lanc-atalhos button { border: 1px solid var(--line); background: var(--bg-alt); border-radius: 6px; padding: 3px 9px;
   font-size: 12px; font-weight: 500; color: var(--ink-soft); cursor: pointer; }
