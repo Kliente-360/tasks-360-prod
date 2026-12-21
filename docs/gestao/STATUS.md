@@ -375,6 +375,11 @@ Tags · Tipo de trabalho · Dependências UI · Templates de projeto · WhatsApp
 → apagar os branches antigos `claude/project-setup-roadmap-UVT4T` e `claude/project-status-review-hHoby`
 → decidir a rotina de limpeza de anexos (cron com URL placeholder; corrigir apagaria evidências do cliente 30 dias após a entrega): desligar de vez ou corrigir com prazo maior
 
+**Notificações do sistema (Web Push) · código em produção v1.03.350 (21/12/2026) · setup pendente**
+→ tudo que vai para o sino vira notificação do sistema (Chrome/Edge desktop, PWA desktop, Android; iPhone só com o app na tela de início), inclusive com o app aberto. Cada pessoa ativa no sino ("Ativar"), por aparelho; "desligar" no rodapé do sino
+→ peças: `src/lib/web-push.ts` · `src/lib/notif-texto.ts` (texto compartilhado sino/SW) · `src/app/sw.ts` (push + clique abre a tarefa) · edge function `send-push` · migration `2026-12-21_web_push.sql` (push_subscriptions, RPCs, trigger pg_net, trava `push_enviado_em`)
+→ **setup**: `./scripts/setup-web-push.sh mailto:…` (chaves VAPID + deploy) e rodar a migration no SQL Editor. Até lá o botão "Ativar" não aparece. Pausar: `supabase secrets set PUSH_PAUSADO=1`
+
 **Ideia registrada** (não iniciada): página `/perfil` + calendário de férias + aprovação via task. Escopo em `~/.claude/plans/nested-churning-octopus.md`
 
 **Sugestões do time · tarefa #01861 "Melhorias no app" (triadas com o Felipe em 07/12/2026)**

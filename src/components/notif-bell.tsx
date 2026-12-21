@@ -28,24 +28,10 @@ import { fmtPostedEm } from '@/lib/format';
 import { Icon, type IconName } from '@/components/icons';
 import { useClickAway } from '@/lib/use-click-away';
 import { fecharAoClicarFora } from '@/lib/clique-fora';
+import { ativarPush, desativarPush, estadoPush, sincronizarPush, type EstadoPush } from '@/lib/web-push';
+import { notifSummary, type Notif } from '@/lib/notif-texto';
 
-type NotifKind =
-  | 'mention'
-  | 'assigned'
-  | 'comment_on_my_task'
-  | 'cliente_comentou'
-  | 'cliente_respondeu'
-  | 'status_change';
-export type Notif = {
-  id: string;
-  recipient_pessoa_id: string;
-  kind: NotifKind | string;
-  payload: { author?: string; cliente?: string; task_id?: string; comment_id?: string; preview?: string; from?: string; to?: string; titulo?: string } | null;
-  source_task_id: string | null;
-  source_comment_id: string | null;
-  criado_em: string;
-  read_at: string | null;
-};
+export type { Notif } from '@/lib/notif-texto';
 
 // 4 grupos no sino:
 //   all       · tudo
@@ -81,57 +67,6 @@ function notifKindGroup(n: Notif): KindFilter | 'other' {
       return 'task';
     default:
       return 'other';
-  }
-}
-
-function tituloNotif(n: Notif): string {
-  return n.payload?.titulo ? `"${n.payload.titulo}"` : 'uma tarefa';
-}
-
-function notifSummary(n: Notif): string {
-  const who = n.payload?.author ?? 'alguém';
-  switch (n.kind) {
-    case 'mention':
-      return `${who} te mencionou em uma tarefa`;
-    case 'assigned':
-      return `${who} te atribuiu a uma tarefa`;
-    case 'comment_on_my_task':
-      return `${who} comentou em uma tarefa sua`;
-    case 'cliente_comentou':
-      return `${who} comentou em uma tarefa sua`;
-    case 'cliente_respondeu':
-      return `${who} respondeu sua mensagem`;
-    case 'cliente_aprovou':
-      return `${who} aprovou uma entrega`;
-    case 'cliente_pediu_ajuste':
-      return `${who} pediu ajuste numa entrega`;
-    case 'cliente_respondeu_pendencia':
-      return `${who} respondeu uma pendência`;
-    case 'cliente_pediu_prioridade':
-      return `${who} pediu prioridade numa tarefa`;
-    case 'cliente_nova_solicitacao':
-      return `${who}${n.payload?.cliente ? ` (${n.payload.cliente})` : ''} abriu ${tituloNotif(n)} · aguarda triagem`;
-    // Avisos do portal (destinatário: usuário do cliente)
-    case 'portal_comentario':
-      return `${who} escreveu em ${tituloNotif(n)}`;
-    case 'portal_pendencia':
-      return `O time precisa de uma resposta sua em ${tituloNotif(n)}`;
-    case 'portal_resposta_prioridade':
-      return `Seu pedido de prioridade foi respondido em ${tituloNotif(n)}`;
-    case 'portal_prioridade_aceita':
-      return `Seu pedido de prioridade foi aceito em ${tituloNotif(n)}`;
-    case 'portal_homologar':
-      return `Entrega pronta para homologar: ${tituloNotif(n)}`;
-    case 'portal_concluida':
-      return `Tarefa concluída: ${tituloNotif(n)}`;
-    case 'portal_aceita':
-      return `Sua solicitação foi aceita: ${tituloNotif(n)}`;
-    case 'portal_recusada':
-      return `Sua solicitação foi recusada: ${tituloNotif(n)}`;
-    case 'status_change':
-      return `${who} mudou status de uma tarefa sua` + (n.payload?.to ? ` → ${n.payload.to}` : '');
-    default:
-      return 'nova notificação';
   }
 }
 
@@ -347,6 +282,80 @@ export function NotifBell() {
     [markRead, openEdit, viewerRole],
   );
 
+  // ── Web Push · notificação do sistema (dez/2026) ───────────────────
+  const [push, setPush] = useState<EstadoPush>('carregando');
+  const [pushOcupado, setPushOcupado] = useState(false);
+  useEffect(() => {
+    if (!pessoaId) return;
+    let cancelado = false;
+    void sincronizarPush(sb).catch(() => { /* sem rede: tenta na próxima abertura */ });
+    void estadoPush().then((e) => { if (!cancelado) setPush(e); });
+    return () => { cancelado = true; };
+  }, [pessoaId, sb]);
+  const alternarPush = useCallback(async () => {
+    setPushOcupado(true);
+    try {
+      if (push === 'ativo') {
+        await desativarPush(sb);
+        track('push_desativado');
+        toast.info('Notificações do sistema desligadas neste aparelho.');
+      } else {
+        await ativarPush(sb);
+        track('push_ativado');
+        toast.success('Pronto: você vai receber as notificações também pelo sistema.');
+      }
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setPush(await estadoPush());
+      setPushOcupado(false);
+    }
+  }, [push, sb, toast]);
+
+  // Clique na notificação do sistema: com o app aberto chega por mensagem do
+  // service worker; com o app fechado, pela query ?notif=&tarefa=
+  const abrirDoPush = useCallback(
+    (notifId: string | null, taskId: string | null, kind: string | null) => {
+      track('push_click', { task_id: taskId, props: { tipo: kind } });
+      if (notifId) {
+        const ja = items.find((x) => x.id === notifId);
+        if (ja) void markRead(notifId);
+        else void sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', notifId).is('read_at', null);
+      }
+      if (kind === 'portal_recusada' || !taskId) { setOpen(true); return; }
+      if (viewerRole === 'cliente') window.dispatchEvent(new CustomEvent('portal:open-task', { detail: taskId }));
+      else openEdit(taskId);
+    },
+    [items, markRead, sb, viewerRole, openEdit],
+  );
+  const abrirDoPushRef = useRef(abrirDoPush);
+  abrirDoPushRef.current = abrirDoPush;
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { tipo?: string; notifId?: string | null; taskId?: string | null; kind?: string | null } | null;
+      if (d?.tipo !== 'notif-click') return;
+      abrirDoPushRef.current(d.notifId ?? null, d.taskId ?? null, d.kind ?? null);
+    };
+    navigator.serviceWorker.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker.removeEventListener('message', onMsg);
+  }, []);
+  const queryLida = useRef(false);
+  useEffect(() => {
+    if (!carregadas || queryLida.current) return;
+    queryLida.current = true;
+    const q = new URLSearchParams(window.location.search);
+    const notifId = q.get('notif');
+    const taskId = q.get('tarefa');
+    if (!notifId && !taskId) return;
+    q.delete('notif');
+    q.delete('tarefa');
+    const resto = q.toString();
+    window.history.replaceState(null, '', window.location.pathname + (resto ? `?${resto}` : ''));
+    const kind = notifId ? (items.find((x) => x.id === notifId)?.kind ?? null) : null;
+    abrirDoPush(notifId, taskId, kind);
+  }, [carregadas, items, abrirDoPush]);
+
   // ── Resumo das não lidas ────────────────────────────────────────────
   useEffect(() => {
     if (!carregadas || resumoChecado.current || viewerRole === 'cliente') return;
@@ -426,6 +435,25 @@ export function NotifBell() {
                 </button>
               )}
             </div>
+            {push === 'inativo' && (
+              <div className="notif-push px-3 py-2 border-b border-line flex items-center gap-2">
+                <Icon name="bell" size={14} />
+                <span className="text-xs flex-1">Receba estes avisos também como notificação do sistema neste aparelho.</span>
+                <button type="button" className="btn btn-primary text-xs" onClick={alternarPush} disabled={pushOcupado}>
+                  {pushOcupado ? 'Ativando…' : 'Ativar'}
+                </button>
+              </div>
+            )}
+            {push === 'negado' && (
+              <div className="notif-push px-3 py-2 border-b border-line text-xs text-muted">
+                As notificações estão bloqueadas neste navegador. Para receber, libere nas permissões do site (ícone ao lado do endereço) e recarregue.
+              </div>
+            )}
+            {push === 'iphone-sem-app' && (
+              <div className="notif-push px-3 py-2 border-b border-line text-xs text-muted">
+                No iPhone, para receber notificações, adicione o app à tela de início (Compartilhar → Adicionar à Tela de Início) e abra por lá.
+              </div>
+            )}
             {items.length > 0 && viewerRole !== 'cliente' && (
               <div className="px-2 py-1.5 border-b border-line grid grid-cols-4 gap-1">
                 {(['all', 'mention', 'task', 'cliente'] as const).map((k) => (
@@ -485,6 +513,14 @@ export function NotifBell() {
                 <div className="px-4 py-8 text-center text-xs text-muted italic">Nada nesse filtro.</div>
               )}
             </div>
+            {push === 'ativo' && (
+              <div className="px-3 py-1.5 border-t border-line flex items-center justify-between text-[11px] text-muted">
+                <span>Notificações do sistema ativas neste aparelho</span>
+                <button type="button" className="hover:text-brand-dark underline" onClick={alternarPush} disabled={pushOcupado}>
+                  desligar
+                </button>
+              </div>
+            )}
         </div>
       )}
 

@@ -19,6 +19,7 @@
 import { defaultCache } from '@serwist/next/worker';
 import type { PrecacheEntry, SerwistGlobalConfig } from 'serwist';
 import { Serwist } from 'serwist';
+import { notifPush, type Notif } from '@/lib/notif-texto';
 
 // Tipos extras pro escopo do SW
 declare global {
@@ -38,3 +39,53 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// ============================================================
+// Web Push (dez/2026) · notificação do sistema para tudo que vai ao sino
+// ============================================================
+// A edge function send-push manda a linha de `notifications` (id, kind,
+// payload, source_task_id). O texto sai do mesmo módulo do sino. Mostra
+// sempre, mesmo com o app aberto em primeiro plano.
+type PushDados = Pick<Notif, 'id' | 'kind' | 'payload' | 'source_task_id'>;
+
+self.addEventListener('push', (event) => {
+  let n: PushDados | null = null;
+  try {
+    n = event.data?.json() as PushDados;
+  } catch {
+    n = null;
+  }
+  const { titulo, corpo } = n ? notifPush(n) : { titulo: 'tasks 360', corpo: 'Nova notificação' };
+  event.waitUntil(
+    self.registration.showNotification(titulo, {
+      body: corpo,
+      icon: '/assets/icon-192.png',
+      badge: '/assets/icon-192.png',
+      tag: n?.id ?? 'tasks360',
+      lang: 'pt-BR',
+      data: { notifId: n?.id ?? null, taskId: n?.source_task_id ?? null, kind: n?.kind ?? null },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const d = (event.notification.data ?? {}) as { notifId?: string | null; taskId?: string | null; kind?: string | null };
+  event.waitUntil(
+    (async () => {
+      const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const aberta = janelas.find((c) => new URL(c.url).origin === self.location.origin) as WindowClient | undefined;
+      if (aberta) {
+        // App aberto: foca e pede para abrir a tarefa (o sino marca como lida)
+        await aberta.focus();
+        aberta.postMessage({ tipo: 'notif-click', notifId: d.notifId, taskId: d.taskId, kind: d.kind });
+        return;
+      }
+      // App fechado: abre na raiz (o middleware leva para /foco ou /portal, mantendo a query)
+      const q = new URLSearchParams();
+      if (d.notifId) q.set('notif', d.notifId);
+      if (d.taskId) q.set('tarefa', d.taskId);
+      await self.clients.openWindow(`/?${q.toString()}`);
+    })(),
+  );
+});
