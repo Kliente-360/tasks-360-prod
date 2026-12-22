@@ -28,6 +28,7 @@ import { fmtPostedEm } from '@/lib/format';
 import { Icon, type IconName } from '@/components/icons';
 import { useClickAway } from '@/lib/use-click-away';
 import { fecharAoClicarFora } from '@/lib/clique-fora';
+import { sincronizarBadge } from '@/components/badge-sync';
 import { ativarPush, desativarPush, estadoPush, sincronizarPush, type EstadoPush } from '@/lib/web-push';
 import { notifSummary, type Notif } from '@/lib/notif-texto';
 
@@ -210,6 +211,10 @@ export function NotifBell() {
   }, [open]);
 
   const unreadCount = useMemo(() => items.filter((n) => !n.read_at).length, [items]);
+  // Número no ícone do app = não lidas (só depois de carregar, para não piscar zerado)
+  useEffect(() => {
+    if (carregadas) sincronizarBadge(unreadCount);
+  }, [carregadas, unreadCount]);
 
   const counts = useMemo(() => {
     const c = { all: 0, mention: 0, task: 0, cliente: 0 };

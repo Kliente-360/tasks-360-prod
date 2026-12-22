@@ -46,7 +46,7 @@ serwist.addEventListeners();
 // A edge function send-push manda a linha de `notifications` (id, kind,
 // payload, source_task_id). O texto sai do mesmo módulo do sino. Mostra
 // sempre, mesmo com o app aberto em primeiro plano.
-type PushDados = Pick<Notif, 'id' | 'kind' | 'payload' | 'source_task_id'>;
+type PushDados = Pick<Notif, 'id' | 'kind' | 'payload' | 'source_task_id'> & { nao_lidas?: number };
 
 self.addEventListener('push', (event) => {
   let n: PushDados | null = null;
@@ -56,15 +56,18 @@ self.addEventListener('push', (event) => {
     n = null;
   }
   const { titulo, corpo } = n ? notifPush(n) : { titulo: 'tasks 360', corpo: 'Nova notificação' };
-  event.waitUntil(
-    self.registration.showNotification(titulo, {
+  // Número no ícone = não lidas do sino (send-push manda o total)
+  const badge = typeof n?.nao_lidas === 'number' && 'setAppBadge' in self.navigator
+    ? self.navigator.setAppBadge(n.nao_lidas).catch(() => undefined)
+    : Promise.resolve();
+  event.waitUntil(Promise.all([badge, self.registration.showNotification(titulo, {
       body: corpo,
       icon: '/assets/icon-192.png',
       badge: '/assets/icon-192.png',
       tag: n?.id ?? 'tasks360',
       lang: 'pt-BR',
       data: { notifId: n?.id ?? null, taskId: n?.source_task_id ?? null, kind: n?.kind ?? null },
-    }),
+    })]),
   );
 });
 

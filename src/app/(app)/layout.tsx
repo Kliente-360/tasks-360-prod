@@ -15,7 +15,6 @@ import { DesktopFab, MobileFab } from '@/components/mobile-fab';
 import { ClienteGuard } from '@/components/cliente-guard';
 import { CarregandoConcluidas } from '@/components/carregando-concluidas';
 import { TelemetryTracker } from '@/components/telemetry-tracker';
-import { BadgeSync } from '@/components/badge-sync';
 import { MobileTabShell } from '@/components/mobile-tab-shell';
 import { MobileHelpProvider } from '@/components/mobile-help-modal';
 
@@ -47,7 +46,6 @@ export default function AppLayout({
                     <ClienteGuard />
                     <CarregandoConcluidas />
                     <TelemetryTracker />
-                    <BadgeSync />
                     </MobileHelpProvider>
                   </CommandPaletteProvider>
                 </QuickCaptureProvider>

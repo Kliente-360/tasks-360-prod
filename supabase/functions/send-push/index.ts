@@ -77,10 +77,18 @@ Deno.serve(async (req) => {
   if (errSubs) return json({ error: errSubs.message }, 500);
   if (!subs?.length) return json({ ok: true, enviados: 0 });
 
+  // Total de não lidas do destinatário: número no ícone do app
+  const { count: naoLidas } = await sb
+    .from('notifications')
+    .select('id', { count: 'exact', head: true })
+    .eq('recipient_pessoa_id', n.recipient_pessoa_id)
+    .is('read_at', null);
+
   // O service worker monta o texto (mesmo módulo do sino); payload enxuto (<4 KB)
   const payload = (n.payload ?? {}) as Record<string, unknown>;
   const corpo = JSON.stringify({
     id: n.id,
+    nao_lidas: naoLidas ?? undefined,
     kind: n.kind,
     source_task_id: n.source_task_id,
     payload: {
