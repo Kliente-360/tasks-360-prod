@@ -54,6 +54,7 @@ import type { ChecklistItem, Task, TimeEntry } from '@/lib/types';
 import { ANEXO_COLS, atalhoColar, enviarImagem, imagensDoClipboard, type Anexo } from '@/lib/anexos';
 import { BotaoAnexarImagem, ImagensPendentes, juntarPendentes, MiniaturasAnexos } from '@/components/anexos-ui';
 import { emSegundoPlano } from '@/lib/em-segundo-plano';
+import { useAncoraFim } from '@/lib/use-ancora-fim';
 import { TaskModalV2 } from '@/components/task-modal-v2';
 
 /** Telemetria · campos que a pessoa edita no modal (o resto é derivado). */
@@ -2295,13 +2296,13 @@ function TaskModal({
     [comments],
   );
   const comentarioPorId = useMemo(() => new Map(comments.map((c) => [c.id, c])), [comments]);
+  // Conversa ancorada embaixo (estilo WhatsApp) · ver useAncoraFim
   const conversaRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const el = conversaRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [comments.length]);
+  const [conversaEl, setConversaEl] = useState<HTMLDivElement | null>(null);
+  const ancora = useAncoraFim(conversaEl);
   const respondendo = replyingToId ? comentarioPorId.get(replyingToId) ?? null : null;
   const enviarConversaV2 = useCallback(() => {
+    ancora.grudar();
     if (replyingToId && imagensMsg.length === 0) {
       const corpo = newComment;
       if (!corpo.trim()) return;
@@ -2311,7 +2312,7 @@ function TaskModal({
     }
     setReplyingToId('');
     postComment();
-  }, [replyingToId, imagensMsg.length, newComment, submitReply, postComment]);
+  }, [replyingToId, imagensMsg.length, newComment, submitReply, postComment, ancora]);
 
   const KIND_TAG_INTERNO: Record<string, string> = {
     pendencia: 'Pergunta ao cliente',
@@ -2381,7 +2382,7 @@ function TaskModal({
           ref={(el) => {
             if (el && conversaRef.current !== el) {
               conversaRef.current = el;
-              el.scrollTop = el.scrollHeight;
+              setConversaEl(el);
             }
           }}
         >

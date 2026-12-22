@@ -1252,7 +1252,7 @@ export function TaskModalV2(props: TaskModalV2Props) {
       {etapasBarra.map((nome, i) => {
         const bloqueada = !interna && editing.subetapa === 'bloqueado';
         let estado: 'done' | 'cur' | 'parada' | 'pausa' | '' = '';
-        if (!interna && i === 3) estado = bloqueada ? 'parada' : 'pausa';
+        if (!interna && i === 3) estado = bloqueada ? 'parada' : concluida ? 'done' : 'pausa';
         else if (bloqueada) estado = i < etapaBase ? 'done' : '';
         else if (concluida) estado = 'done';
         else if (i < etapaAtual) estado = 'done';
@@ -1280,7 +1280,7 @@ export function TaskModalV2(props: TaskModalV2Props) {
         {etapasBarra.map((nome, i) => {
           const bloqueada = !interna && editing.subetapa === 'bloqueado';
           let estado = '';
-          if (!interna && i === 3) estado = bloqueada ? 'parada' : 'pausa';
+          if (!interna && i === 3) estado = bloqueada ? 'parada' : concluida ? 'done' : 'pausa';
           else if (bloqueada) estado = i < etapaBase ? 'done' : '';
           else if (concluida || i < etapaAtual) estado = 'done';
           else if (i === etapaAtual) estado = 'cur';
